@@ -11,7 +11,7 @@ post-quantum signature verification** library (verify-only).
 - Ports the official **[MAYO-C] Round 2** reference step-for-step —
   every verifier agrees bit-for-bit (essential for on-chain consensus).
 - Cross-checked against the official NIST **PQCsignKAT_24_MAYO_2** vectors.
-- **~536k CU** prepared verify, measured via Mollusk SVM (deterministic —
+- **~530k CU** prepared verify, measured via Mollusk SVM (deterministic —
   no per-signature variance), under the on-chain 1.4M-CU cap.
 - **Zero-copy borrow APIs** (`from_ref`, `try_from_slice`): verify
   straight from instruction / account data, no memcpy.
@@ -139,12 +139,12 @@ Measured via Mollusk SVM (default optimised build):
 
 | Path                                            | CUs     |
 | ----------------------------------------------- | ------- |
-| `verify_with_prepared` (mode 1: baked-in)       | ~536k   |
-| `verify_with_prepared` (mode 3: account-stored) | ~536k   |
+| `verify_with_prepared` (mode 1: baked-in)       | ~530k   |
+| `verify_with_prepared` (mode 3: account-stored) | ~530k   |
 | `prepare_into` (single-tx on-chain)             | >10M ❌ |
 
 Cost is fixed (no per-signature variance). A safe on-chain budget is
-`set_compute_unit_limit(560_000)` for the prepared path. `prepare_into`
+`set_compute_unit_limit(550_000)` for the prepared path. `prepare_into`
 exceeds the 1.4M cap and is intended for off-chain use (or as the basis
 for a future multi-instruction on-chain registration scheme).
 
@@ -160,7 +160,8 @@ Milestones so far:
 | **Bump-pointer P-walk** + `assert_unchecked(s<16)` for bin bounds-check elision | ~650k          |
 | **K-row fusion in `accumulate_sps_column`** (ps_col cells read 1× not K×) | ~640k             |
 | **K-column fusion via nested SPS-bin frames** (P cells read 1× not K×, SPS bins split across 4 nested `#[inline(never)]` frames so the 8 KB stays under the 4 KB SBF frame cap) | ~547k |
-| **Inline-XOR cell hoist** (read cell limbs into u64 locals once, fan out 4 K-fold XORs without going through `m_vec_add(&cell, ...)` — the reference version reloaded cell limbs from memory per fan-out call) + u64-batched `constant_subset_eq` | **~536k** |
+| **Inline-XOR cell hoist** + u64-batched `constant_subset_eq`         | ~536k |
+| **s-interleave** (re-layout the K=4 cols of `s` so per-cell loads use base+0/1/2/3 immediate offsets instead of K stride-N address computes) + **per-limb K-fold cross-bin interleave** (16 independent load/XOR/store chains per limb instead of 4 sequential per-bin runs) + `sol_memset_` syscall for the per-row 2 KB bin reset | **~530k** |
 
 Findings, all **measured** on SBF and counter to CPU intuition:
 

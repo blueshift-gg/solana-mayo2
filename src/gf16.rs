@@ -26,13 +26,18 @@ pub fn m_vec_add<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
 pub fn m_vec_mul_add_x<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
     let mask_msb = 0x8888_8888_8888_8888u64;
     for i in 0..L {
-        let t = input[i] & mask_msb;
+        // Read once into a local — the original `let t = input[i] & m;
+        // acc[i] ^= ((input[i] ^ t) << 1) ^ …` form has two reads of
+        // `input[i]`. LLVM *usually* CSEs, but the explicit local is
+        // free and avoids relying on it.
+        let v = input[i];
+        let t = v & mask_msb;
         // C: `((in ^ t) << 1) ^ ((t >> 3) * 3)`. `t >> 3 <= 0x1111…`, so
         // `(t >> 3) * 3 <= 0x3333…` and the multiply can't overflow u64
         // — `wrapping_mul` is just for parity with the wider helpers and
         // to silence the debug overflow check. Keep the multiply: on
         // SBF it's one native op, beating 2-shift-+-XOR.
-        acc[i] ^= ((input[i] ^ t) << 1) ^ (t >> 3).wrapping_mul(3);
+        acc[i] ^= ((v ^ t) << 1) ^ (t >> 3).wrapping_mul(3);
     }
 }
 
@@ -45,11 +50,12 @@ pub fn m_vec_mul_add_x<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
 pub fn m_vec_mul_add_x_inv<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
     let mask_lsb = 0x1111_1111_1111_1111u64;
     for i in 0..L {
-        let t = input[i] & mask_lsb;
+        let v = input[i];
+        let t = v & mask_lsb;
         // C: `((in ^ t) >> 1) ^ (t * 9)`. `t * 9 <= 0x9999… < 2^64`,
         // so wrap is impossible; the multiply is a native SBF op (one
         // ALU), faster than a 2-shift-XOR reformulation here too.
-        acc[i] ^= ((input[i] ^ t) >> 1) ^ t.wrapping_mul(9);
+        acc[i] ^= ((v ^ t) >> 1) ^ t.wrapping_mul(9);
     }
 }
 

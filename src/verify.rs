@@ -27,6 +27,15 @@
 use crate::gf16::{m_vec_add, m_vec_multiply_bins};
 use crate::params::{F_TAIL, K, M, M_VEC_LIMBS, N, O, P1_BYTES, P1_VECS, P2_BYTES, V};
 
+/// Solana SBF runtime syscall: `memset(dst, c, n)`. ~85 CU per call
+/// regardless of `n`, plus ~6 CU/100 B copied — much cheaper than
+/// the `~256 × u64-store` loop LLVM emits for a Rust `[[[0; …]; …]; K]`
+/// array literal on the 2 KB per-row bin reset.
+#[cfg(any(target_arch = "bpf", target_os = "solana"))]
+unsafe extern "C" {
+    fn sol_memset_(dst: *mut u8, c: u8, n: u64);
+}
+
 /// Number of u64 limbs in P1 (`P1_VECS · M_VEC_LIMBS`).
 pub const P1_LIMBS: usize = P1_VECS * M_VEC_LIMBS;
 
@@ -202,49 +211,82 @@ fn fused_walk_inner(
     // 14 src-zero stores per call instead of saving the per-row
     // memset, measured +23k CU worse. The bulk per-row memset codegen
     // beats per-call stores.)
-    let mut bins: [[[u64; M_VEC_LIMBS]; 16]; K];
+    // **s interleave**: re-layout the K=4 wire columns of `s` so each
+    // position `p` has its 4 nibbles in 4 contiguous bytes
+    // (`s_inter[K·p + c]`). The per-cell `fan!` macro then loads 4 s
+    // values as one base+constant-offset sequence instead of K=4
+    // address computes at stride N. Re-layout cost: K·N = 324 byte
+    // copies once (~700 CU); savings: ~3 ops per cell × 13 284 cells.
+    let mut s_inter = [0u8; K * N];
+    for p in 0..N {
+        for c in 0..K {
+            s_inter[K * p + c] = s[c * N + p];
+        }
+    }
+    let s_inter_ptr = s_inter.as_ptr();
+
+    let mut bins = [[[0u64; M_VEC_LIMBS]; 16]; K];
     let mut p1_ptr = p1.as_ptr();
     let mut p3_ptr = p3.as_ptr();
+    const BINS_BYTES: usize = K * 16 * M_VEC_LIMBS * 8;
     for r in 0..N {
-        bins = [[[0; M_VEC_LIMBS]; 16]; K];
+        // Per-row bin reset via Solana's `sol_memset_` syscall. The
+        // Rust `core::ptr::write_bytes` form profiled ~500 CU slower
+        // (LLVM lowers to a per-call loop rather than the syscall).
+        // Saving is small but free.
+        #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+        unsafe {
+            sol_memset_(bins.as_mut_ptr() as *mut u8, 0, BINS_BYTES as u64);
+        }
+        #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+        unsafe {
+            core::ptr::write_bytes(bins.as_mut_ptr() as *mut u8, 0, BINS_BYTES);
+        }
         // Inline-XOR macro: read 4 cell limbs into u64 locals (forces
         // register residence, no per-bin reload via `&[u64; 4]`), then
-        // fan out 4 K-fold bin XORs directly.
+        // fan out 4 K-fold bin XORs directly. `s` accessed via the
+        // interleaved layout — K bytes at consecutive offsets.
         macro_rules! fan {
             ($ptr:ident, $s_base:expr) => {{
                 let c0 = unsafe { *$ptr };
                 let c1 = unsafe { *$ptr.add(1) };
                 let c2 = unsafe { *$ptr.add(2) };
                 let c3 = unsafe { *$ptr.add(3) };
-                let s_base = $s_base;
-                let s0 = unsafe { *s.as_ptr().add(s_base) } as usize;
-                let s1 = unsafe { *s.as_ptr().add(N + s_base) } as usize;
-                let s2 = unsafe { *s.as_ptr().add(2 * N + s_base) } as usize;
-                let s3 = unsafe { *s.as_ptr().add(3 * N + s_base) } as usize;
+                let sp = unsafe { s_inter_ptr.add(K * $s_base) };
+                let s0 = unsafe { *sp } as usize;
+                let s1 = unsafe { *sp.add(1) } as usize;
+                let s2 = unsafe { *sp.add(2) } as usize;
+                let s3 = unsafe { *sp.add(3) } as usize;
                 unsafe { core::hint::assert_unchecked(s0 < 16) };
                 unsafe { core::hint::assert_unchecked(s1 < 16) };
                 unsafe { core::hint::assert_unchecked(s2 < 16) };
                 unsafe { core::hint::assert_unchecked(s3 < 16) };
-                let b0 = &mut bins[0][s0];
-                b0[0] ^= c0;
-                b0[1] ^= c1;
-                b0[2] ^= c2;
-                b0[3] ^= c3;
-                let b1 = &mut bins[1][s1];
-                b1[0] ^= c0;
-                b1[1] ^= c1;
-                b1[2] ^= c2;
-                b1[3] ^= c3;
-                let b2 = &mut bins[2][s2];
-                b2[0] ^= c0;
-                b2[1] ^= c1;
-                b2[2] ^= c2;
-                b2[3] ^= c3;
-                let b3 = &mut bins[3][s3];
-                b3[0] ^= c0;
-                b3[1] ^= c1;
-                b3[2] ^= c2;
-                b3[3] ^= c3;
+                // Interleave the K-fold per-limb XORs across the 4 bin
+                // slots — LLVM gets 16 independent (load, XOR, store)
+                // chains per limb to schedule instead of 4 sequential
+                // per-bin runs.
+                let b0 = &mut bins[0][s0] as *mut [u64; M_VEC_LIMBS];
+                let b1 = &mut bins[1][s1] as *mut [u64; M_VEC_LIMBS];
+                let b2 = &mut bins[2][s2] as *mut [u64; M_VEC_LIMBS];
+                let b3 = &mut bins[3][s3] as *mut [u64; M_VEC_LIMBS];
+                unsafe {
+                    (*b0)[0] ^= c0;
+                    (*b1)[0] ^= c0;
+                    (*b2)[0] ^= c0;
+                    (*b3)[0] ^= c0;
+                    (*b0)[1] ^= c1;
+                    (*b1)[1] ^= c1;
+                    (*b2)[1] ^= c1;
+                    (*b3)[1] ^= c1;
+                    (*b0)[2] ^= c2;
+                    (*b1)[2] ^= c2;
+                    (*b2)[2] ^= c2;
+                    (*b3)[2] ^= c2;
+                    (*b0)[3] ^= c3;
+                    (*b1)[3] ^= c3;
+                    (*b2)[3] ^= c3;
+                    (*b3)[3] ^= c3;
+                }
                 $ptr = unsafe { $ptr.add(M_VEC_LIMBS) };
             }};
         }
@@ -268,39 +310,45 @@ fn fused_walk_inner(
         }
         // SPS bin updates: each ps_row[c] goes into sps_bins_aX[c][s[aX·N + r]]
         // for each X in 0..K. K·K = 16 cheap m_vec_add per row.
-        let s0 = unsafe { *s.as_ptr().add(r) } as usize;
-        let s1 = unsafe { *s.as_ptr().add(N + r) } as usize;
-        let s2 = unsafe { *s.as_ptr().add(2 * N + r) } as usize;
-        let s3 = unsafe { *s.as_ptr().add(3 * N + r) } as usize;
+        let sp = unsafe { s_inter_ptr.add(K * r) };
+        let s0 = unsafe { *sp } as usize;
+        let s1 = unsafe { *sp.add(1) } as usize;
+        let s2 = unsafe { *sp.add(2) } as usize;
+        let s3 = unsafe { *sp.add(3) } as usize;
         unsafe { core::hint::assert_unchecked(s0 < 16) };
         unsafe { core::hint::assert_unchecked(s1 < 16) };
         unsafe { core::hint::assert_unchecked(s2 < 16) };
         unsafe { core::hint::assert_unchecked(s3 < 16) };
-        // Inline-XOR fan-out (no per-call m_vec_add helper, no eager
-        // hoist into locals — let LLVM cache `p[0..3]` across the 4
-        // inner updates). The same shape worked for the cell walk.
+        // Per-limb interleaved fan-out across all 4 SPS bin sets —
+        // same shape as the cell walk above. Hoists ps_row[c] limbs
+        // into u64 locals so the 16 cross-bin XORs all reuse them.
         for c in 0..K {
-            let p = &ps_row[c];
-            let b0 = &mut sps_bins_a0[c][s0];
-            b0[0] ^= p[0];
-            b0[1] ^= p[1];
-            b0[2] ^= p[2];
-            b0[3] ^= p[3];
-            let b1 = &mut sps_bins_a1[c][s1];
-            b1[0] ^= p[0];
-            b1[1] ^= p[1];
-            b1[2] ^= p[2];
-            b1[3] ^= p[3];
-            let b2 = &mut sps_bins_a2[c][s2];
-            b2[0] ^= p[0];
-            b2[1] ^= p[1];
-            b2[2] ^= p[2];
-            b2[3] ^= p[3];
-            let b3 = &mut sps_bins_a3[c][s3];
-            b3[0] ^= p[0];
-            b3[1] ^= p[1];
-            b3[2] ^= p[2];
-            b3[3] ^= p[3];
+            let p0 = ps_row[c][0];
+            let p1 = ps_row[c][1];
+            let p2v = ps_row[c][2];
+            let p3v = ps_row[c][3];
+            let b0 = &mut sps_bins_a0[c][s0] as *mut [u64; M_VEC_LIMBS];
+            let b1 = &mut sps_bins_a1[c][s1] as *mut [u64; M_VEC_LIMBS];
+            let b2 = &mut sps_bins_a2[c][s2] as *mut [u64; M_VEC_LIMBS];
+            let b3 = &mut sps_bins_a3[c][s3] as *mut [u64; M_VEC_LIMBS];
+            unsafe {
+                (*b0)[0] ^= p0;
+                (*b1)[0] ^= p0;
+                (*b2)[0] ^= p0;
+                (*b3)[0] ^= p0;
+                (*b0)[1] ^= p1;
+                (*b1)[1] ^= p1;
+                (*b2)[1] ^= p1;
+                (*b3)[1] ^= p1;
+                (*b0)[2] ^= p2v;
+                (*b1)[2] ^= p2v;
+                (*b2)[2] ^= p2v;
+                (*b3)[2] ^= p2v;
+                (*b0)[3] ^= p3v;
+                (*b1)[3] ^= p3v;
+                (*b2)[3] ^= p3v;
+                (*b3)[3] ^= p3v;
+            }
         }
     }
 }

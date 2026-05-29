@@ -335,18 +335,14 @@ fn verify_raw(
 /// Verify with the EPK already expanded into `epk` (must be 8-aligned).
 /// All work after this is signature-dependent only.
 ///
-/// CU breakdown of the ~537k Mollusk measurement (KAT vector 0, mode 1):
-/// - `decode_signature` ............ ~2.2k CU
-/// - `shake256_digest` (33-byte m) . ~10.3k CU
-/// - `compute_target` .............. ~10.7k CU
-/// - `eval_and_compare` ............ **~514k CU** (96% of verify)
-///
-/// Further wins would have to come out of `eval_and_compare`'s
-/// fused bin walk (~13 000 cell × K bin-updates) or
-/// `m_vec_multiply_bins`'s 14-step schedule (340 calls). Both have
-/// been exhausted by direct optimisation — see
-/// [SBF perf findings](../../README.md#findings-measured-on-sbf-and-counter-to-cpu-intuition)
-/// in the README's optimisation journey for the reverted attempts.
+/// CU breakdown (Mollusk profile, KAT 0, mode 1, ~537k total):
+/// - `decode_signature` ............ ~2.2k
+/// - `shake256_digest` (33-B msg) .. ~10.3k
+/// - `compute_target` .............. ~10.7k
+/// - `eval_and_compare` ............ **~514k** (96%)
+///     - fused walk (P walk + per-row multiply_bins + SPS bin updates) ~510k
+///     - SPS distribute (4 × K multiply_bins + m_vec_add) ............. ~3k
+///     - compute_rhs + compare ......................................... ~1k
 #[inline]
 fn verify_prepared(
     epk: &[u8; MAYO2_PREPARED_PUBKEY_LEN],
