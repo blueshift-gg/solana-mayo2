@@ -230,10 +230,12 @@ fn fused_walk_inner(
     let mut p3_ptr = p3.as_ptr();
     const BINS_BYTES: usize = K * 16 * M_VEC_LIMBS * 8;
     for r in 0..N {
-        // Per-row bin reset via Solana's `sol_memset_` syscall. The
-        // Rust `core::ptr::write_bytes` form profiled ~500 CU slower
-        // (LLVM lowers to a per-call loop rather than the syscall).
-        // Saving is small but free.
+        // Per-row bin reset via Solana's `sol_memset_` syscall.
+        // Consume-zero in `multiply_bins` was tried (zero each src
+        // after schedule consumption to skip this reset) — measured
+        // +32k CU worse even in bit-sliced form. The per-call zero
+        // stores compose into a load-store dep chain LLVM can't
+        // schedule cleanly.
         #[cfg(any(target_arch = "bpf", target_os = "solana"))]
         unsafe {
             sol_memset_(bins.as_mut_ptr() as *mut u8, 0, BINS_BYTES as u64);
@@ -361,10 +363,22 @@ fn fused_walk_inner(
 /// Returns `y ∈ F_q^m` (one nibble per byte), the value that should
 /// equal the SHAKE-derived target `t` for a valid signature.
 ///
+/// `sps` arrives in **bit-sliced** layout (matching the verify hot
+/// path's bin format). The Horner loop needs byte-level nibble access
+/// for the `top·f_tail` reduction, so we transpose the 16 m-vecs back
+/// to packed once at entry — 16 × ~200 ops ≈ 3 k ops, negligible.
+///
 /// `temp` holds the rolling polynomial state as `m_vec_limbs` u64s
 /// viewed as `M_BYTES` little-endian bytes (this lets the `top·f_tail`
 /// reduction nibble-XOR into the low bytes without endianness games).
-fn compute_rhs(sps: &[[u64; M_VEC_LIMBS]; K * K]) -> [u8; M] {
+fn compute_rhs(sps_bs: &[[u64; M_VEC_LIMBS]; K * K]) -> [u8; M] {
+    // Transpose the K·K = 16 SPS m-vecs from bit-sliced back to packed
+    // — the Horner loop below indexes the polynomial state byte-by-
+    // byte, which is the packed view's natural shape.
+    let mut sps = [[0u64; M_VEC_LIMBS]; K * K];
+    for i in 0..(K * K) {
+        sps[i] = crate::gf16::bitslice_to_packed(&sps_bs[i]);
+    }
     // For MAYO-2, m = 64, so M_BYTES = M / 2 = 32, M_VEC_LIMBS * 8 = 32 ⇒
     // `temp_bytes` and `temp` overlay the same 32-byte scratch.
     let mut temp = [0u64; M_VEC_LIMBS];

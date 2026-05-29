@@ -11,8 +11,8 @@ post-quantum signature verification** library (verify-only).
 - Ports the official **[MAYO-C] Round 2** reference step-for-step —
   every verifier agrees bit-for-bit (essential for on-chain consensus).
 - Cross-checked against the official NIST **PQCsignKAT_24_MAYO_2** vectors.
-- **~530k CU** prepared verify, measured via Mollusk SVM (deterministic —
-  no per-signature variance), under the on-chain 1.4M-CU cap.
+- **~400k CU** prepared verify, measured via Mollusk SVM (deterministic —
+  no per-signature variance), well under the on-chain 1.4M-CU cap.
 - **Zero-copy borrow APIs** (`from_ref`, `try_from_slice`): verify
   straight from instruction / account data, no memcpy.
 - **Prepared-pubkey fast path**: a 106 272-byte EPK blob (the AES-128-CTR
@@ -139,12 +139,12 @@ Measured via Mollusk SVM (default optimised build):
 
 | Path                                            | CUs     |
 | ----------------------------------------------- | ------- |
-| `verify_with_prepared` (mode 1: baked-in)       | ~530k   |
-| `verify_with_prepared` (mode 3: account-stored) | ~530k   |
+| `verify_with_prepared` (mode 1: baked-in)       | ~400k   |
+| `verify_with_prepared` (mode 3: account-stored) | ~400k   |
 | `prepare_into` (single-tx on-chain)             | >10M ❌ |
 
 Cost is fixed (no per-signature variance). A safe on-chain budget is
-`set_compute_unit_limit(550_000)` for the prepared path. `prepare_into`
+`set_compute_unit_limit(420_000)` for the prepared path. `prepare_into`
 exceeds the 1.4M cap and is intended for off-chain use (or as the basis
 for a future multi-instruction on-chain registration scheme).
 
@@ -161,7 +161,8 @@ Milestones so far:
 | **K-row fusion in `accumulate_sps_column`** (ps_col cells read 1× not K×) | ~640k             |
 | **K-column fusion via nested SPS-bin frames** (P cells read 1× not K×, SPS bins split across 4 nested `#[inline(never)]` frames so the 8 KB stays under the 4 KB SBF frame cap) | ~547k |
 | **Inline-XOR cell hoist** + u64-batched `constant_subset_eq`         | ~536k |
-| **s-interleave** (re-layout the K=4 cols of `s` so per-cell loads use base+0/1/2/3 immediate offsets instead of K stride-N address computes) + **per-limb K-fold cross-bin interleave** (16 independent load/XOR/store chains per limb instead of 4 sequential per-bin runs) + `sol_memset_` syscall for the per-row 2 KB bin reset | **~530k** |
+| **s-interleave** (re-layout the K=4 cols of `s` so per-cell loads use base+0/1/2/3 immediate offsets instead of K stride-N address computes) + **per-limb K-fold cross-bin interleave** (16 independent load/XOR/store chains per limb instead of 4 sequential per-bin runs) + `sol_memset_` syscall for the per-row 2 KB bin reset | ~530k |
+| **Bit-sliced GF(16)** (m-vec = 4 u64 bit-planes instead of 4 packed-nibble u64s; XOR is format-agnostic so the bin walk is unchanged, but `mul_x` / `mul_x_inv` in `multiply_bins` collapse from ~40-op packed dances to ~5-op register-level XOR/move shapes — `acc[0..3] ^= input[3], input[0]^input[3], input[1], input[2]`. EPK wire-format change; `expand_pk` does the packed→bit-slice transpose once per registration) | **~400k** |
 
 Findings, all **measured** on SBF and counter to CPU intuition:
 
@@ -219,19 +220,24 @@ Findings, all **measured** on SBF and counter to CPU intuition:
 
 ### Where the verify CU actually goes (profile)
 
-Mollusk + `sol_log_compute_units_` between phases on KAT 0:
+Mollusk + `sol_log_compute_units_` between phases on KAT 0 (with
+bit-sliced GF(16) — total ~400k):
 
 | Phase                                         | CU     |
 | --------------------------------------------- | ------ |
 | `decode_signature` (162-byte nibble unpack)   | ~2.2k  |
 | `shake256_digest` (33-byte message)           | ~10.3k |
 | `compute_target` (digest∥salt → tEnc)         | ~10.7k |
-| **`eval_and_compare`** (the bin-fused walk)   | **~514k** |
-| Total (including profiling overhead, ~1k)     | ~537k  |
+| **`eval_and_compare`** (the bin-fused walk)   | **~377k** |
+|     — bin walk (13 284 cells × K-fold XORs)   | ~250k  |
+|     — per-row bin reset (2 KB memset × 81)    | ~120k  |
+|     — multiply_bins (340 calls, bit-sliced)   | ~30k   |
+|     — SPS distribute + compute_rhs            | ~5k    |
+| Total                                         | ~400k  |
 
-`eval_and_compare` is 96% of verify. The two SHAKE256 calls are
-mandated by the spec and already use the published
-`solana-shake256` (one Keccak permute each on this message size).
+The two SHAKE256 calls are mandated by the spec and already use the
+published `solana-shake256` (one Keccak permute each on this message
+size).
 
 Remaining headroom (would need structural changes):
 
