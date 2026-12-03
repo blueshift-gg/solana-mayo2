@@ -83,10 +83,36 @@ static TE3: [u32; 256] = build_te(3);
 /// AES-128 expanded round-key schedule: 11 × 4 = 44 u32 words.
 /// Stored as u32s (each = one column) so the encrypt path can XOR a
 /// whole column with one op.
-pub type Aes128RoundKeys = [u32; 44];
+pub struct Aes128RoundKeys {
+    /// The 44 schedule words, little-endian columns.
+    pub w: [u32; 44],
+    /// The same words in the sBPF kernel's form: byte `b` of word `i`,
+    /// times 8, in the 16-bit field `b` of `x[i]` (see `asm/gen_aes.py`).
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    pub x: [u64; 44],
+}
+
+/// Byte `b` of `w`, times 8, into 16-bit field `b` (the kernel's state form).
+#[cfg_attr(not(any(target_arch = "bpf", target_os = "solana")), allow(dead_code))]
+#[inline(always)]
+pub const fn spread8(w: u32) -> u64 {
+    let mut y = w as u64;
+    y = (y | (y << 16)) & 0x0000_FFFF_0000_FFFF;
+    y = (y | (y << 8)) & 0x00FF_00FF_00FF_00FF;
+    y << 3
+}
 
 /// `KeyExpansion` (FIPS-197 §5.2) for AES-128.
 pub fn aes128_key_schedule(key: &[u8; 16]) -> Aes128RoundKeys {
+    let rk = schedule_words(key);
+    Aes128RoundKeys {
+        w: rk,
+        #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+        x: core::array::from_fn(|i| spread8(rk[i])),
+    }
+}
+
+fn schedule_words(key: &[u8; 16]) -> [u32; 44] {
     let mut rk = [0u32; 44];
     // Initial 4 columns = the raw key, big-endian columns to match the
     // T-table layout (which expects column = u32 with byte 0 = row 0).
@@ -144,11 +170,18 @@ pub fn aes128_encrypt_columns(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] 
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     {
         unsafe extern "C" {
-            fn mayo_aes128_block(rk: *const u32, input: *const u32, out: *mut u32);
+            fn mayo_aes128_block(rk: *const u32, rkx: *const u64, input: *const u32, out: *mut u32);
         }
         let mut out = [0u32; 4];
-        // SAFETY: the kernel reads 44 + 4 words and writes 4.
-        unsafe { mayo_aes128_block(rk.as_ptr(), cols.as_ptr(), out.as_mut_ptr()) };
+        // SAFETY: the kernel reads 44 + 44 + 4 words and writes 4.
+        unsafe {
+            mayo_aes128_block(
+                rk.w.as_ptr(),
+                rk.x.as_ptr(),
+                cols.as_ptr(),
+                out.as_mut_ptr(),
+            )
+        };
         out
     }
     #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
@@ -165,10 +198,10 @@ fn encrypt_columns_rust(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
     let [mut s0, mut s1, mut s2, mut s3] = cols;
 
     // Initial AddRoundKey.
-    s0 ^= rk[0];
-    s1 ^= rk[1];
-    s2 ^= rk[2];
-    s3 ^= rk[3];
+    s0 ^= rk.w[0];
+    s1 ^= rk.w[1];
+    s2 ^= rk.w[2];
+    s3 ^= rk.w[3];
 
     // 9 main rounds with full T-table updates. The byte extracts
     // (`s & 0xFF`, `(s >> 8) & 0xFF`, ...) are 4 bytes per column ×
@@ -190,22 +223,22 @@ fn encrypt_columns_rust(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
                 ^ te!(TE1, (s1 >> 8) & 0xFF)
                 ^ te!(TE2, (s2 >> 16) & 0xFF)
                 ^ te!(TE3, (s3 >> 24) & 0xFF)
-                ^ unsafe { *rk.get_unchecked($r * 4) };
+                ^ unsafe { *rk.w.get_unchecked($r * 4) };
             let t1 = te!(TE0, s1 & 0xFF)
                 ^ te!(TE1, (s2 >> 8) & 0xFF)
                 ^ te!(TE2, (s3 >> 16) & 0xFF)
                 ^ te!(TE3, (s0 >> 24) & 0xFF)
-                ^ unsafe { *rk.get_unchecked($r * 4 + 1) };
+                ^ unsafe { *rk.w.get_unchecked($r * 4 + 1) };
             let t2 = te!(TE0, s2 & 0xFF)
                 ^ te!(TE1, (s3 >> 8) & 0xFF)
                 ^ te!(TE2, (s0 >> 16) & 0xFF)
                 ^ te!(TE3, (s1 >> 24) & 0xFF)
-                ^ unsafe { *rk.get_unchecked($r * 4 + 2) };
+                ^ unsafe { *rk.w.get_unchecked($r * 4 + 2) };
             let t3 = te!(TE0, s3 & 0xFF)
                 ^ te!(TE1, (s0 >> 8) & 0xFF)
                 ^ te!(TE2, (s1 >> 16) & 0xFF)
                 ^ te!(TE3, (s2 >> 24) & 0xFF)
-                ^ unsafe { *rk.get_unchecked($r * 4 + 3) };
+                ^ unsafe { *rk.w.get_unchecked($r * 4 + 3) };
             s0 = t0;
             s1 = t1;
             s2 = t2;
@@ -237,10 +270,10 @@ fn encrypt_columns_rust(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
     let f2 = sb!(s2) | (sb!(s3, 8) << 8) | (sb!(s0, 16) << 16) | (sb!(s1, 24) << 24);
     let f3 = sb!(s3) | (sb!(s0, 8) << 8) | (sb!(s1, 16) << 16) | (sb!(s2, 24) << 24);
     [
-        f0 ^ unsafe { *rk.get_unchecked(40) },
-        f1 ^ unsafe { *rk.get_unchecked(41) },
-        f2 ^ unsafe { *rk.get_unchecked(42) },
-        f3 ^ unsafe { *rk.get_unchecked(43) },
+        f0 ^ unsafe { *rk.w.get_unchecked(40) },
+        f1 ^ unsafe { *rk.w.get_unchecked(41) },
+        f2 ^ unsafe { *rk.w.get_unchecked(42) },
+        f3 ^ unsafe { *rk.w.get_unchecked(43) },
     ]
 }
 
@@ -297,7 +330,7 @@ mod tests {
         let rk = aes128_key_schedule(&key);
         // rk[4] holds bytes 16..20 of the byte-oriented schedule, as a
         // little-endian u32. So the low byte is byte 16 (= 0xd6), etc.
-        let bytes = rk[4].to_le_bytes();
+        let bytes = rk.w[4].to_le_bytes();
         assert_eq!(bytes, [0xd6, 0xaa, 0x74, 0xfd]);
     }
 
