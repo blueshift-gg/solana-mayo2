@@ -11,6 +11,7 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=asm/aes128.s");
     println!("cargo:rerun-if-changed=asm/multiply_bins.s");
+    println!("cargo:rerun-if-changed=asm/ps_col.s");
     println!("cargo:rerun-if-env-changed=MAYO_SBF_CLANG");
     println!("cargo:rerun-if-env-changed=MAYO_SBF_AR");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("solana") {
@@ -37,7 +38,7 @@ fn main() {
     let target = std::env::var("TARGET").expect("TARGET");
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let mut objs = Vec::new();
-    for name in ["aes128", "multiply_bins"] {
+    for name in ["aes128", "multiply_bins", "ps_col"] {
         let obj = out.join(format!("{name}.o"));
         let st = Command::new(&clang)
             .arg(format!("--target={target}"))

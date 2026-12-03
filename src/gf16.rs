@@ -50,16 +50,16 @@ fn plane_mul_x_inv(s: [u64; 4]) -> [u64; 4] {
     [s[0] ^ s[1], s[2], s[3], s[0]]
 }
 
-/// `x · v` on a bit-sliced m-vec.
-#[cfg(test)]
+/// `x · v` on a bit-sliced m-vec (host `ps_col`; SBF uses `asm/ps_col.s`).
+#[cfg_attr(any(target_arch = "bpf", target_os = "solana"), allow(dead_code))]
 #[inline(always)]
 pub fn mul_x<const L: usize>(v: &mut [u64; L]) {
     let [a, b, c, d] = plane_mul_x([v[0], v[1], v[2], v[3]]);
     (v[0], v[1], v[2], v[3]) = (a, b, c, d);
 }
 
-/// `x⁻¹ · v` on a bit-sliced m-vec.
-#[cfg(test)]
+/// `x⁻¹ · v` on a bit-sliced m-vec (host `ps_col`; SBF uses `asm/ps_col.s`).
+#[cfg_attr(any(target_arch = "bpf", target_os = "solana"), allow(dead_code))]
 #[inline(always)]
 pub fn mul_x_inv<const L: usize>(v: &mut [u64; L]) {
     let [a, b, c, d] = plane_mul_x_inv([v[0], v[1], v[2], v[3]]);
@@ -124,18 +124,7 @@ fn multiply_bins_rust<const L: usize>(bins: &[[u64; L]; 16], out: &mut [u64; L])
     (out[0], out[1], out[2], out[3]) = (o0, o1, o2, o3);
 }
 
-/// Gather bit `B` of each of the 16 nibbles of `p` into a 16-bit value
-/// (nibble `i` → bit `i`). Four-stage SWAR compress.
-#[inline(always)]
-const fn compress<const B: u32>(p: u64) -> u64 {
-    let mut x = (p >> B) & 0x1111_1111_1111_1111;
-    x = (x | (x >> 3)) & 0x0303_0303_0303_0303;
-    x = (x | (x >> 6)) & 0x000F_000F_000F_000F;
-    x = (x | (x >> 12)) & 0x0000_00FF_0000_00FF;
-    (x | (x >> 24)) & 0xFFFF
-}
-
-/// Inverse of [`compress`]: spread a 16-bit value back to nibble bit `0`.
+/// Spread a 16-bit value to bit 0 of each of 16 nibbles.
 #[inline(always)]
 const fn spread(x: u64) -> u64 {
     let mut x = x & 0xFFFF;
@@ -145,18 +134,41 @@ const fn spread(x: u64) -> u64 {
     (x | (x << 3)) & 0x1111_1111_1111_1111
 }
 
+/// `x` with bit blocks `mask` and `mask << d` exchanged (a delta swap).
+#[inline(always)]
+const fn delta_swap(x: u64, mask: u64, d: u32) -> u64 {
+    let t = ((x >> d) ^ x) & mask;
+    x ^ t ^ (t << d)
+}
+
 /// Packed-nibble m-vec → bit-sliced m-vec.
+///
+/// Within a limb, moving bit `4i + b` (bit `b` of nibble `i`) to `16b + i`
+/// rotates the 6-bit bit index by two, which is four index-bit swaps — four
+/// delta swaps — leaving four 16-bit lanes, one per plane. A 4×4 transpose
+/// of those lanes across the limbs then assembles the planes. ~130 ops per
+/// m-vec, against ~300 for gathering each plane's bits separately.
 #[inline]
 pub fn to_bitsliced<const L: usize>(packed: &[u64; L]) -> [u64; L] {
-    let mut bs = [0u64; L];
+    let mut m = [0u64; 4];
     for u in 0..4 {
-        let p = packed[u];
-        let sh = 16 * u;
-        bs[0] |= compress::<0>(p) << sh;
-        bs[1] |= compress::<1>(p) << sh;
-        bs[2] |= compress::<2>(p) << sh;
-        bs[3] |= compress::<3>(p) << sh;
+        let mut x = packed[u];
+        x = delta_swap(x, 0x0a0a_0a0a_0a0a_0a0a, 3);
+        x = delta_swap(x, 0x00cc_00cc_00cc_00cc, 6);
+        x = delta_swap(x, 0x0000_f0f0_0000_f0f0, 12);
+        x = delta_swap(x, 0x0000_0000_ff00_ff00, 24);
+        m[u] = x;
     }
+    // m[u] lane b = plane b of coefficients 16u..16u+16; transpose lanes.
+    const LO32: u64 = 0x0000_0000_FFFF_FFFF;
+    const LO16: u64 = 0x0000_FFFF_0000_FFFF;
+    let (a0, a2) = ((m[0] & LO32) | (m[2] << 32), (m[0] >> 32) | (m[2] & !LO32));
+    let (a1, a3) = ((m[1] & LO32) | (m[3] << 32), (m[1] >> 32) | (m[3] & !LO32));
+    let mut bs = [0u64; L];
+    bs[0] = (a0 & LO16) | ((a1 & LO16) << 16);
+    bs[1] = ((a0 >> 16) & LO16) | (a1 & !LO16);
+    bs[2] = (a2 & LO16) | ((a3 & LO16) << 16);
+    bs[3] = ((a2 >> 16) & LO16) | (a3 & !LO16);
     bs
 }
 

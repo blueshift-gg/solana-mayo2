@@ -149,15 +149,13 @@ macro_rules! mayo_variant {
                 Self::expand_steps_into(self.pk_seed(), out, 0, $STEPS)
             }
 
-            /// Write the bit-sliced `P3` block of the prepared key (the tail
-            /// `P3_VECS` m-vecs of `out`). Cheap; the first registration step.
+            /// Write the bit-sliced `P3` block of the prepared key (rows
+            /// `v..n` of the row-major upper triangle). Cheap; the first
+            /// registration step.
             pub fn prepare_p3_into(&self, out: &mut [u8; $PREP_LEN]) -> Result<(), ProgramError> {
                 use params::$p::*;
                 let cells = cells_mut::<{ L }>(out)?;
-                expand::expand_p3::<{ L }>(
-                    &self.0[PK_SEED_BYTES..],
-                    &mut cells[P1_VECS + P2_VECS..],
-                );
+                expand::expand_p3::<{ L }>(&self.0[PK_SEED_BYTES..], N, V, cells);
                 Ok(())
             }
 
@@ -185,7 +183,7 @@ macro_rules! mayo_variant {
                 let cells = cells_mut::<{ L }>(out)?;
                 let rk = aes::aes128_key_schedule(pk_seed);
                 let (a, b) = (first * EXPAND_STEP_VECS, end * EXPAND_STEP_VECS);
-                expand::expand_p12::<{ L }>(&rk, a, &mut cells[a..b]);
+                expand::expand_p12::<{ L }>(&rk, a, b - a, N, V, cells);
                 Ok(())
             }
         }
@@ -221,7 +219,7 @@ macro_rules! mayo_variant {
                     };
                     let n = RUN.min(EXPAND_STEPS - step);
                     let (a, b) = (step * EXPAND_STEP_VECS, (step + n) * EXPAND_STEP_VECS);
-                    expand::expand_p12::<{ L }>(&rk, a, &mut cells[a..b]);
+                    expand::expand_p12::<{ L }>(&rk, a, b - a, N, V, cells);
                     step += n;
                 }
                 Ok(step - first)
