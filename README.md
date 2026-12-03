@@ -8,7 +8,7 @@ L1), optimised for Solana SBF programs.
   reference-generated signatures verify, and the optimised engine agrees
   with a spec-mirror verifier on the **whole evaluated vector** for valid,
   random and tampered inputs.
-- **~450k CU per verify, one transaction**, reading the key straight out
+- **~445k CU per verify, one transaction**, reading the key straight out
   of its account — **no heap, no scratch account**: the verify's ~21 KiB of
   state lives on the SBF stack.
 - The 2 928-byte compact key goes on chain in **one TXv1 transaction**
@@ -35,7 +35,7 @@ SBPF v3, platform-tools v1.57), every instruction under the mainnet
 
 | operation                                   | cost                              |
 |---------------------------------------------|-----------------------------------|
-| verify (`Verify`, one transaction, no heap)  | **441k–463k CU**                  |
+| verify (`Verify`, one transaction, no heap)  | **435k–457k CU**                  |
 | key registration (`Register`, TXv1)          | 3 298 B transaction, 1.37M CU     |
 | key expansion (`Register` + 3 × `Expand`)    | 4 instructions, 5.31M CU total    |
 | verify transaction                           | 488 B                             |

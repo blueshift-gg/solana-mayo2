@@ -45,21 +45,15 @@
 //! frames of 16 `PS` rows (2.5 KiB each), the row lists (3.4 KiB), the
 //! column lists (3.4 KiB), then the walk.
 
-use core::mem::{MaybeUninit, size_of};
+use core::mem::MaybeUninit;
 
 use crate::aes::{Aes128RoundKeys, aes128_ctr, aes128_key_schedule};
 use crate::codec::{MAX_T_ENC, decode_nibbles, shake256_digest, target_and_lambda_seed};
-use crate::expand::cell_index;
 use crate::gf16::{CHAIN_X, CHAIN_X_INV, mul_z_mod_f, to_bitsliced};
 use crate::params::LAMBDA_SEED_BYTES;
 
 #[cfg(target_endian = "big")]
 compile_error!("the expanded key and λ are reinterpreted as little-endian u64 limbs");
-
-// `sol_memset_` is a flat ~100 CU per call (up to its per-byte rate), much
-// cheaper than the u64-store loop LLVM emits for multi-KiB zeroing.
-#[cfg(any(target_arch = "bpf", target_os = "solana"))]
-use solana_define_syscall::definitions::sol_memset_;
 
 /// Log remaining compute units (only with the `cu-trace` feature on SBF).
 #[inline(always)]
@@ -68,31 +62,6 @@ fn trace() {
     unsafe {
         solana_define_syscall::definitions::sol_log_compute_units_()
     };
-}
-
-/// Zero `n` bytes at `dst`.
-#[inline(always)]
-unsafe fn zero(dst: *mut u8, n: usize) {
-    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
-    unsafe {
-        sol_memset_(dst, 0, n as u64)
-    };
-    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-    unsafe {
-        core::ptr::write_bytes(dst, 0, n)
-    };
-}
-
-/// Zero `slot` in place and return it initialised: one `sol_memset_` on
-/// SBF, and no by-value move (which would put a second copy in the frame).
-#[inline(always)]
-fn zero_in_place<T>(slot: &mut MaybeUninit<T>) -> &mut T {
-    // SAFETY: only used for arrays of integers and raw pointers, for which
-    // all-zero bytes are valid values.
-    unsafe {
-        zero(slot.as_mut_ptr() as *mut u8, size_of::<T>());
-        slot.assume_init_mut()
-    }
 }
 
 /// Everything about a parameter set that the generic engine needs beyond
@@ -367,8 +336,9 @@ fn walk_then_slots<
     // The slot stage groups PS rows r by s_a[r] exactly as the walk groups
     // key columns j by s_c[j] — the same permutation of 0..n — so the walk's
     // counting sort fills both lists.
+    // Fully written by `groups_frame`'s sort.
     let mut mem = MaybeUninit::<RowGroups<N, K>>::uninit();
-    let rows = zero_in_place(&mut mem);
+    let rows = unsafe { &mut *mem.as_mut_ptr() };
     groups_frame::<N, V, O, K, L, KS>(ctx, bases, rows);
     trace();
     slots_frame::<N, K, L, KS>(rows, sym);
@@ -562,27 +532,50 @@ fn groups_frame<
     bases: &PsBases<L, K>,
     rows: &mut RowGroups<N, K>,
 ) {
+    // Every slot of `cols` / `rows` is written below (each list is a
+    // permutation of 0..n), so neither needs zeroing.
     let mut mem = MaybeUninit::<Groups<N, K>>::uninit();
-    let g = zero_in_place(&mut mem);
+    let g = unsafe { &mut *mem.as_mut_ptr() };
     let epk = ctx.epk.as_ptr() as *const u8;
     for c in 0..K {
+        let sc = &ctx.s[c];
+        let mut pos = [0u8; N];
         let mut start = [0u16; 17];
         for j in 0..N {
-            start[CHAIN_POS[ctx.s[c][j] as usize & 15] as usize + 1] += 1;
+            let p = CHAIN_POS[sc[j] as usize & 15];
+            pos[j] = p;
+            start[p as usize + 1] += 1;
         }
         for p in 0..16 {
             start[p + 1] += start[p];
         }
         g.start[c].copy_from_slice(&start[..16]);
         rows.start[c].copy_from_slice(&start[..16]);
-        for j in 0..N {
-            let p = CHAIN_POS[ctx.s[c][j] as usize & 15] as usize;
-            let at = start[p] as usize;
-            g.cols[c][at] = unsafe { epk.add(cell_index(0, j) * 8 * L) };
-            rows.rows[c][at] = ps_row(bases, j) as *const u8;
-            start[p] += 1;
+        // Column j starts at `expand::cell_index(0, j)`·32 = 16·j(j+1): step by
+        // 32(j+1). PS row j is chunk j / 16, row j % 16.
+        let cols = g.cols[c].as_mut_ptr();
+        let rws = rows.rows[c].as_mut_ptr();
+        let mut col = epk;
+        let mut j = 0;
+        while j < N {
+            let mut ps = bases[j / PS_ROWS_PER_FRAME] as *const u8;
+            let chunk_end = (j + PS_ROWS_PER_FRAME).min(N);
+            while j < chunk_end {
+                let p = pos[j] as usize;
+                let at = start[p] as usize;
+                start[p] += 1;
+                // SAFETY: `at < n`: start[p] stays below start[p + 1].
+                unsafe {
+                    *cols.add(at) = col;
+                    *rws.add(at) = ps;
+                    col = col.add((j + 1) * 8 * L);
+                    ps = ps.add(K * 8 * L);
+                }
+                j += 1;
+            }
         }
     }
+    trace();
     row_frame::<N, V, O, K, L, KS>(ctx, bases, g);
 }
 
