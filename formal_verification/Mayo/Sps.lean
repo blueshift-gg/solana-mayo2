@@ -1,12 +1,13 @@
 /-
   Mayo.Sps — the binning identity, the symmetric-pair SPS merge and
-  λ folding of `src/verify.rs::fused_walk`.
+  λ folding of `src/verify.rs`.
 
   1. Binning (`binning`): filling 16 bins with `bins[s_r] += x_r` for the
      entries of any list, then taking `Σ_v v · bins[v]` (`multiply_bins`,
      proved in `MultiplyBins.lean`), yields `Σ_r s_r · x_r`. This is how
-     every `PS[r][c] = Σ_{j ≥ r} P[r][j] · s_c[j]` (`ps_by_bins`) and every
-     SPS slot is evaluated without a single general GF(16) multiply.
+     every `PS[r][c] = Σ_{j ≥ r} P[r][j] · s_c[j]` (`ps_by_bins`, and its
+     streamed form `psCol_correct`) and every SPS slot is evaluated
+     without a single general GF(16) multiply.
 
   2. Symmetric pairs (`symBins_offdiag`, `symBins_diag`, `slot_eq_whip`):
      `compute_rhs` only reads `SPS[a][c] + SPS[c][a]` (a ≠ c) or
@@ -17,13 +18,15 @@
      `SPS[a][c] = Σ_r s_a[r] · PS[r][c]` as in `reference.rs`.
 
   2b. Streaming (`fill_apply`, `fill_perm`, `binning_perm`,
-     `chainAcc_groups`, `spsSlot_offdiag`, `spsSlot_diag`): bin `v` is the
-     sum of the entries keyed `v` whatever their order, so `group_rows`'
-     counting sort by chain position only permutes the fill; and
-     `sps_slot`'s zero-started chain accumulator over the group totals
-     (bins never stored) yields `SPS[A][C] + SPS[C][A]` / `SPS[A][A]`.
-     The `symBins` model below (row-by-row, the pre-grouping order) gives
-     the same value — another instance of order independence.
+     `chainAcc_groups`, `psCol_correct`): bin `v` is the sum of the
+     entries keyed `v` whatever their order, so `verify.rs`'s counting
+     sort of the key's columns by the chain position of `s_c[j]` only
+     permutes the fill; and `ps_col`'s zero-started chain accumulator over
+     the group totals — each group's live range being its cells with
+     `j ≥ r` — yields `PS[r][c] = Σ_{j ≥ r} P[r][j] · s_c[j]` with no bins
+     stored. (`spsSlot_offdiag` / `spsSlot_diag` state the same streaming
+     for an SPS slot; main's SPS stage uses the stored symmetric bins of
+     item 2 instead.)
 
   3. λ folding (`lam_fold_slot`, `lam_fold_other`): XORing `λ[r]` into
      `PS[r][0]` before the fan adds exactly `Λ(s_a) = Σ_r s_a[r] · λ[r]`
@@ -94,7 +97,7 @@ theorem ps_by_bins (cols : List Nat) (P : Nat → GF16) (sc : Nat → Fin 16) :
   | cons j rest ih => simp only [List.map, wsum, List.foldr, ih, GF16.mul_comm]
 
 -- ----------------------------------------------------------------------------
--- Order independence (justifies `group_rows`' counting sort + streaming)
+-- Order independence (justifies `ps_col`'s counting sort + streaming)
 -- ----------------------------------------------------------------------------
 
 /-- Group `w`'s total: the sum of the values of the entries with bin `w`. -/
@@ -144,7 +147,7 @@ theorem wsum_append (l₁ l₂ : List (Fin 16 × GF16)) : wsum (l₁ ++ l₂) = 
     show wsum ((s, x) :: (rest ++ l₂)) = _
     simp only [wsum, ih, GF16.add_assoc]
 
-/-- **`sps_slot` streaming**: running the zero-started chain accumulator
+/-- **Streaming**: running the zero-started chain accumulator
     (`chainAcc`, `MultiplyBins.lean`) on the group totals `binAt v l` —
     never materialising bins, consuming each group whole, in any order
     within or across groups — yields `Σ_r s_r · x_r`. -/
@@ -153,6 +156,16 @@ theorem chainAcc_groups (l : List (Fin 16 × GF16)) :
   have : (fun v => binAt v l) = fill zeroBins l := by
     funext v; rw [fill_apply]; simp [zeroBins, GF16.zero_add]
   rw [this, chainAcc_correct, binning]
+
+/-- **`ps_col` is correct**: for the live cells `P[r][j]` of a row (`cols`
+    = the columns `j ≥ r`, in any order — e.g. grouped by chain position),
+    the chain accumulator over the group totals `Σ_{j : s_c[j] = v} P[r][j]`
+    is `Σ_j P[r][j] · s_c[j] = PS[r][c]`. -/
+theorem psCol_correct (cols : List Nat) (P : Nat → GF16) (sc : Nat → Fin 16) :
+    chainAcc (· + ·) (fun s => 2 * s) (fun s => 9 * s) 0
+        (fun v => binAt v (cols.map fun j => (sc j, P j))) =
+      (cols.map fun j => P j * ofFin (sc j)).foldr (· + ·) 0 := by
+  rw [chainAcc_groups, ← binning, ps_by_bins]
 
 -- ============================================================================
 -- 2. Symmetric-pair SPS bins
@@ -249,7 +262,8 @@ theorem lam_fold_other (ps : Nat → Nat → GF16) (lam : Nat → GF16) (a c n :
       if_neg ha, if_neg hc, GF16.add_zero, GF16.add_zero]
 
 -- ----------------------------------------------------------------------------
--- `sps_slot`: grouped streaming = the symmetric slot value
+-- Streamed SPS slot (not used by main's SPS stage; kept as a statement
+-- of the same streaming identity for a symmetric slot)
 -- ----------------------------------------------------------------------------
 
 /-- Column `c` entries keyed by `s_a`: `(s_a[r], PS[r][c])` for `r < n`. -/
@@ -264,7 +278,7 @@ theorem wsum_colEntries (ps : Nat → Nat → GF16) (a c n : Nat) :
     simp only [colEntries, List.range_succ, List.map_append, wsum_append] at ih ⊢
     rw [ih]; simp [wsum, sps, GF16.add_zero]
 
-/-- Rust `sps_slot::<A, C>`, `A ≠ C`: bin `v` streams `A`'s group `v`
+/-- Streamed slot `{A, C}`, `A ≠ C`: bin `v` streams `A`'s group `v`
     (column `C`) and `C`'s group `v` (column `A`); the chain accumulator
     over those bins is `SPS[A][C] + SPS[C][A]`. -/
 theorem spsSlot_offdiag (ps : Nat → Nat → GF16) (a c n : Nat) :
@@ -273,7 +287,7 @@ theorem spsSlot_offdiag (ps : Nat → Nat → GF16) (a c n : Nat) :
       sps s ps a c n + sps s ps c a n := by
   rw [chainAcc_groups, wsum_append, wsum_colEntries, wsum_colEntries]
 
-/-- Rust `sps_slot::<A, A>`: only `A`'s groups (column `A`); result `SPS[A][A]`. -/
+/-- Streamed slot `{A, A}`: only `A`'s groups (column `A`); result `SPS[A][A]`. -/
 theorem spsSlot_diag (ps : Nat → Nat → GF16) (a n : Nat) :
     chainAcc (· + ·) (fun s => 2 * s) (fun s => 9 * s) 0
         (fun v => binAt v (colEntries s ps a a n)) = sps s ps a a n := by

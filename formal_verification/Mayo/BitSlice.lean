@@ -18,10 +18,16 @@
       The argument is per-bit (bit `i` of a plane only ever meets bit `i`
       of other planes), which is exactly "lane-wise independence".
 
-  (b) `compress::<B>` (the 4-stage SWAR gather `to_bitsliced` applies to
-      each of the 4 packed limbs) sends bit `B` of nibble `i` to bit `i`,
-      `i < 16`, and clears bits 16..63 (`compress_getLsbD`, `compress_high`,
-      B = 0..3), and `spread` undoes it (`spread_compress`, `compress_spread`).
+  (b) `to_bitsliced` (`toBitsliced_getLsbD`, `toBitsliced_coeff`): for
+      every coefficient `i < 64` and bit `b < 4`, bit `i` of plane `b` is
+      bit `4·(i mod 16) + b` of `packed[i / 16]`. Per limb, the four delta
+      swaps `x ^ t ^ (t << d)`, `t = ((x >> d) ^ x) & mask`, move bit
+      `4i + b` to `16b + i` (`limbSwap_bit_bv` by `bv_decide` with symbolic
+      `b`, `i`; `limbSwap_getLsbD`); the 4×4 transpose of 16-bit lanes then
+      puts lane `b` of limb `u` into lane `u` of plane `b`
+      (`transpose_lanes`, `bv_decide`; `transpose_getLsbD`). `spread` /
+      `to_packed` are test-only and not modelled (the Rust round-trip tests
+      cover them).
 
   Bit-slicing is a fixed bit permutation, so addition stays a limb-wise
   XOR (`coeff_xor`).
@@ -250,33 +256,5 @@ theorem toBitsliced_coeff (q : Nat → BitVec 64) (i : Nat) (hi : i < 64) :
   rw [← toBitsliced_getLsbD q i 0 hi (by decide), ← toBitsliced_getLsbD q i 1 hi (by decide),
     ← toBitsliced_getLsbD q i 2 hi (by decide), ← toBitsliced_getLsbD q i 3 hi (by decide)]
   rfl
-
--- ----------------------------------------------------------------------------
--- `spread` / `to_packed` (test-only inverse)
--- ----------------------------------------------------------------------------
-
-/-- `spread`, verbatim (used only by the test-only `to_packed`). -/
-def spread (x : BitVec 64) : BitVec 64 :=
-  let x := x &&& 0xFFFF
-  let x := (x ||| (x <<< 24)) &&& 0x000000FF000000FF
-  let x := (x ||| (x <<< 12)) &&& 0x000F000F000F000F
-  let x := (x ||| (x <<< 6)) &&& 0x0303030303030303
-  (x ||| (x <<< 3)) &&& 0x1111111111111111
-
-/-- `to_packed` limb `u`, verbatim. -/
-def toPackedLimb (P : Planes) (u : Nat) : BitVec 64 :=
-  spread (P.p0 >>> (16 * u)) ||| (spread (P.p1 >>> (16 * u)) <<< 1) |||
-    (spread (P.p2 >>> (16 * u)) <<< 2) ||| (spread (P.p3 >>> (16 * u)) <<< 3)
-
-/-- `to_packed ∘ to_bitsliced = id` (each of the four limbs, `bv_decide`). -/
-theorem toPacked_toBitsliced (q : Nat → BitVec 64) :
-    toPackedLimb (toBitsliced q) 0 = q 0 ∧ toPackedLimb (toBitsliced q) 1 = q 1 ∧
-    toPackedLimb (toBitsliced q) 2 = q 2 ∧ toPackedLimb (toBitsliced q) 3 = q 3 := by
-  simp only [toPackedLimb, toBitsliced, transpose, limbSwap, deltaSwap, spread]
-  generalize q 0 = q0
-  generalize q 1 = q1
-  generalize q 2 = q2
-  generalize q 3 = q3
-  bv_decide
 
 end Mayo

@@ -26,11 +26,14 @@
   `Σ_v v · bins[v][i]` for every `i < 64`.
 
   Chain accumulator from zero (`chainAcc_eq_schedule`, `chainAcc_correct`,
-  `chainAcc_planes`): the streamed-SPS engine (`sps_slot` on the
-  `mayo-1-2-3` branch; main stores its bins) never stores bins. It
-  starts `acc = 0` and for each `v` of `CHAIN_X_INV` does
-  `acc = x⁻¹·acc; acc ^= bin_v`, then a fresh `acc = 0` over `CHAIN_X`
-  with `x·`, and returns `x_inv_acc ^ x·x_acc`. Since `x⁻¹·0 = x·0 = 0`
+  `chainAcc_planes`): `src/verify.rs::ps_col` (`asm/ps_col.s` on SBF)
+  computes each `PS[r][c]` without bins. The key's columns are
+  counting-sorted by the chain position of `s_c[j]`; group `v`'s live
+  range (its cells with `j ≥ r`, tracked by a cursor that drops a group's
+  smallest column as the walk passes it) is XORed straight into one
+  accumulator: from `acc = 0`, for each `v` of `CHAIN_X_INV`,
+  `acc = x⁻¹·acc; acc ^= Σ group v`, then a fresh `acc = 0` over `CHAIN_X`
+  with `x·`, returning `x_inv_acc ^ x·x_acc`. Since `x⁻¹·0 = x·0 = 0`
   and XOR is commutative, this equals `schedule` for ANY vector type with
   those properties — proved once generically, then instantiated for GF(16)
   scalars and the four planes, so it too is `Σ_v v·bin_v` coefficient-wise.
@@ -167,10 +170,10 @@ theorem multiplyBins_planes (bins : Fin 16 → Planes) (i : Nat) :
     (fun a => Planes.coeff_mulXInv a i), multiplyBins_correct]
 
 -- ============================================================================
--- Chain accumulator from zero (`sps_slot`, `mayo-1-2-3` branch)
+-- Chain accumulator from zero (`verify.rs::ps_col`)
 -- ============================================================================
 
-/-- `sps_slot`'s chains: `acc = mxi(acc); acc ^= bin_v` from `acc = 0` over
+/-- `ps_col`'s chains: `acc = mxi(acc); acc ^= bin_v` from `acc = 0` over
     `CHAIN_X_INV`, then likewise with `mx` over `CHAIN_X`; result
     `x_inv ^ mx(x)`. -/
 def chainAcc {α : Type} (x : α → α → α) (mx mxi : α → α) (zero : α) (bin : Fin 16 → α) : α :=
@@ -207,7 +210,7 @@ theorem mulXInv_zero : mulXInv zero = zero := by
   simp only [mulXInv, zero]; congr <;> bv_decide
 end Planes
 
-/-- `sps_slot` on the planes: coefficient `i` is `Σ_v v · bin_v[i]`. -/
+/-- `ps_col` on the planes: coefficient `i` is `Σ_v v · bin_v[i]`. -/
 theorem chainAcc_planes (bin : Fin 16 → Planes) (i : Nat) :
     (chainAcc Planes.xor Planes.mulX Planes.mulXInv Planes.zero bin).coeff i =
       dot16 (fun v => (bin v).coeff i) := by

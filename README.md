@@ -8,13 +8,13 @@ L1), optimised for Solana SBF programs.
   reference-generated signatures verify, and the optimised engine agrees
   with a spec-mirror verifier on the **whole evaluated vector** for valid,
   random and tampered inputs.
-- **~650k CU per verify, one transaction**, reading the key straight out
+- **~510k CU per verify, one transaction**, reading the key straight out
   of its account — **no heap, no scratch account**: the verify's ~14 KiB of
   state lives on the SBF stack.
 - The 2 928-byte compact key goes on chain in **one TXv1 transaction**
   (SIMD-0385, 4 096 B) and is expanded into its **key account** by
   resumable, budget-filling instructions.
-- A **Lean 4 bridge** (`formal_verification/`, 97 theorems, core Lean only)
+- A **Lean 4 bridge** (`formal_verification/`, 99 theorems, core Lean only)
   proves the algebra and bit tricks behind every optimisation, and the Rust
   tests pin the Lean constants to the code.
 
@@ -35,27 +35,28 @@ SBPF v3, platform-tools v1.57), every instruction under the mainnet
 
 | operation                                   | cost                              |
 |---------------------------------------------|-----------------------------------|
-| verify (`Verify`, one transaction, no heap)  | **639k–660k CU**                  |
+| verify (`Verify`, one transaction, no heap)  | **500k–523k CU**                  |
 | key registration (`Register`, TXv1)          | 3 298 B transaction, 1.37M CU     |
-| key expansion (`Register` + 6 × `Expand`)    | 7 instructions, 9.07M CU total    |
+| key expansion (`Register` + 4 × `Expand`)    | 5 instructions, 6.72M CU total    |
 | verify transaction                           | 488 B                             |
 | key account                                  | 119 744 B, 0.834 SOL rent (refundable on close) |
 
 Where verify's compute goes (KAT 0):
 
-| phase                                                        |   CU |
-|--------------------------------------------------------------|-----:|
-| 2 × SHAKE256 (digest, `t ‖ λ-seed`)                           |  20k |
-| P walk: bins, `multiply_bins`, λ (172 AES blocks), SPS fan    | 617k |
-| `compute_rhs` + compare                                       |   2k |
+| phase                                                     |   CU |
+|-----------------------------------------------------------|-----:|
+| 2 × SHAKE256 (digest, `t ‖ λ-seed`)                        |  20k |
+| `PS` by streamed groups: 18.7k cell visits + chain overhead | ~270k |
+| λ: 172 AES-128 blocks (~800 CU each) + bit-slice           | ~155k |
+| symmetric SPS fan                                         |  ~37k |
+| glue, slot collapse, `compute_rhs` + compare              |  ~15k |
 
-λ alone is ~200k of the walk: AES-128 is ~1.1k CU per block on SBF even
-hand-scheduled (a bit-sliced AES measured ~2× slower: its S-box circuit
-does not fit SBF's ten registers).
+A bit-sliced AES measured ~2× slower than the T-table kernel on SBF: its
+S-box circuit does not fit SBF's ten registers.
 
 ## On-chain flow
 
-The demo program (`program/`, ~130 KB) shows the intended shape.
+The demo program (`program/`, ~135 KB) shows the intended shape.
 Instruction data is `[tag][payload]`.
 
 1. **Register — one TXv1 transaction.** `SystemProgram::CreateAccount` for
@@ -117,33 +118,42 @@ each of the 5 signature vectors, a GF(16) scalar × vector product, then a
 - **Bit-sliced GF(16).** The prepared key stores every m-vec as four 64-bit
   bit-planes. Multiplying by `x` / `x⁻¹` — the only scalings
   `multiply_bins` needs — becomes a register rename and one XOR instead of
-  a ~40-op packed-nibble dance.
-- **Bins instead of multiplications.** Each cell is XORed into bin
-  `s_c[j]` of each column (via a precomputed bin-pointer table), and one
-  14-step `multiply_bins` per row and column turns 16 bins into
-  `Σ v·bin[v]`.
+  a ~40-op packed-nibble dance. The packed → bit-sliced transpose is four
+  delta swaps per limb plus a 4×4 lane transpose.
+- **Row-major key.** The prepared key is the whole upper triangle of `P`,
+  row-major (`P2`'s columns appended to each `P1` row), so a row is one
+  base pointer.
+- **Streamed groups instead of bins.** `PS[r][c] = Σ_v v·(Σ cells with
+  s_c[j] = v)`. Per column, the key's columns are counting-sorted into the
+  order the `multiply_bins` chains consume bin values, with a cursor per
+  group that drops columns `< r` as the walk advances; each group's live
+  cells stream straight into one register accumulator
+  (`acc ← x⁻¹·acc + group`, then the `x` chain). No bins, no per-row
+  `multiply_bins`, 12 instructions per cell visit.
 - **Symmetric slots, nothing stored.** `compute_rhs` only ever reads
   `SPS[a][c] + SPS[c][a]`, so the `k²` contraction collapses to 15 slots
   sharing one bin set, and each row's `PS` fans straight into them. λ[r]
   (two AES blocks) is derived for its row. Neither `PS`, `SPS` nor λ is
   ever materialised.
-- **Stack, not heap.** The remaining state — 15 slot bin sets (7.5 KiB),
-  the bin-pointer table (3.4 KiB) and one row's bins (2.5 KiB) — is spread
-  over five nested `#[inline(never)]` frames, each under SBF's 4 KiB frame
-  cap (checked by `cargo build-sbf`), zeroed in place with `sol_memset_`.
+- **Stack, not heap.** The remaining state — 15 slot bin sets (7.5 KiB) and
+  the group lists (~1.5 KiB) — is spread over nested `#[inline(never)]`
+  frames, each under SBF's 4 KiB frame cap (checked by `cargo build-sbf`),
+  zeroed in place with `sol_memset_`.
 - **Budget-driven expansion.** Key expansion is split into AES runs with a
   caller budget check, so every instruction fills its 1.4M CU.
 - **Hand-scheduled sBPF kernels** (`asm/`, generated by `asm/gen_*.py`,
   assembled by `build.rs` with the platform-tools `clang` on the Solana
-  target only): the AES-128 block (T-tables in its own `.rodata`, state in
-  two alternating register sets, ~1 000 instructions vs ~1 290 from LLVM)
-  and `multiply_bins` (plane registers renamed instead of moved, 143 vs
-  186). Host builds use the Rust versions, which the kernels are generated
-  from. −35k CU per verify.
-- **SBF-specific details** that measured better: `sol_memset_` for bin
-  resets, bump pointers in the cell walk, `#[inline(never)]` frame
-  boundaries against register spills, and the two `multiply_bins` chains run
-  sequentially (they only meet in bin 1).
+  target only; host builds use the Rust versions they are generated from):
+  - `ps_col` — the streamed-group accumulator, one loop per group with the
+    accumulator registers renamed per group (LLVM rotated them with a `mov`
+    per limb per cell);
+  - `aes128` — T-table AES with the state kept as *pre-scaled 16-bit
+    lanes* (each byte × 8): ×8 is linear over XOR, so 8-byte table entries
+    keep the state in that form and a lookup is `ldxh, add, ldxdw, xor`;
+    ~800 instructions per block (LLVM: ~1 290);
+  - `sps_fan` — the per-row slot fan with `PS[r][c]` held in registers;
+  - `multiply_bins` — the 14-step schedule, plane registers renamed instead
+    of moved (only the 15 final slot collapses use it now).
 
 ## Formal verification (Lean bridge)
 
@@ -153,10 +163,11 @@ optimisation rests on; the loops are checked by differential tests against
 a spec-mirror reference.**
 
 - `GF16.lean` — the Rust multiply is GF(16) (field laws by `decide`).
-- `BitSlice.lean` — the plane formulas for `·x`, `·x⁻¹`; the SWAR bit
-  gathers behind the packed ↔ bit-sliced transpose.
+- `BitSlice.lean` — the plane formulas for `·x`, `·x⁻¹`; the delta-swap
+  transpose behind packed → bit-sliced.
 - `MultiplyBins.lean` — the 14-step schedule computes `Σ_v v·bins[v]` for
-  all `16¹⁶` inputs.
+  all `16¹⁶` inputs, and so does the streamed chain accumulator `ps_col`
+  uses (`chainAcc_eq_schedule`).
 - `Sps.lean` — binning and its order independence (`fill_perm`), the
   symmetric-slot merge (`symBins_offdiag`, `symBins_diag`), and λ folding
   (`lam_fold_slot`).
@@ -181,9 +192,11 @@ cd formal_verification && lake build   # ~30 s, no sorry / native_decide
 `bv_decide` proofs also trust `Lean.ofReduceBool` (the SAT certificate is
 checked by compiled code); see the header of `Mayo.lean`.
 
-The sBPF kernels in `asm/` are outside the Lean bridge (it covers the
-`multiply_bins` schedule and the Rust code they are generated from, not the
-assembly). They are checked on chain instead: registration must reproduce
+The sBPF kernels in `asm/` (`aes128`, `ps_col`, `sps_fan`,
+`multiply_bins`) are outside the Lean bridge: it covers the schedule, the
+streamed chain accumulator (`psCol_correct`) and the transpose
+(`toBitsliced_getLsbD`) in the Rust forms the kernels are generated from,
+not the assembly. They are checked on chain instead: registration must reproduce
 the host-expanded key byte for byte (7 300 AES blocks), and every NIST KAT
 and all 128 MAYO-C soak signatures must verify — with a single flipped
 signature bit rejected each time (`program/tests/tests.rs`).
