@@ -26,7 +26,8 @@
   `Σ_v v · bins[v][i]` for every `i < 64`.
 
   Chain accumulator from zero (`chainAcc_eq_schedule`, `chainAcc_correct`,
-  `chainAcc_planes`): `src/verify.rs::sps_slot` never stores bins. It
+  `chainAcc_planes`): the streamed-SPS engine (`sps_slot` on the
+  `mayo-1-2-3` branch; main stores its bins) never stores bins. It
   starts `acc = 0` and for each `v` of `CHAIN_X_INV` does
   `acc = x⁻¹·acc; acc ^= bin_v`, then a fresh `acc = 0` over `CHAIN_X`
   with `x·`, and returns `x_inv_acc ^ x·x_acc`. Since `x⁻¹·0 = x·0 = 0`
@@ -166,7 +167,7 @@ theorem multiplyBins_planes (bins : Fin 16 → Planes) (i : Nat) :
     (fun a => Planes.coeff_mulXInv a i), multiplyBins_correct]
 
 -- ============================================================================
--- Chain accumulator from zero (`src/verify.rs::sps_slot`)
+-- Chain accumulator from zero (`sps_slot`, `mayo-1-2-3` branch)
 -- ============================================================================
 
 /-- `sps_slot`'s chains: `acc = mxi(acc); acc ^= bin_v` from `acc = 0` over

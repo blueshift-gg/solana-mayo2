@@ -26,17 +26,15 @@ impl Rng {
 }
 
 macro_rules! diff_suite {
-    ($m:ident, $p:expr, $kats:ident, $soak:ident, $L:expr, $Pk:ident, $Sig:ident, $Prep:ident, $Ws:ident) => {
+    ($m:ident, $p:expr, $kats:ident, $soak:ident, $L:expr, $Pk:ident, $Sig:ident, $Prep:ident $(,)?) => {
         mod $m {
             use super::*;
-            use solana_mayo::{$Pk, $Prep, $Sig, $Ws};
+            use solana_mayo::{$Pk, $Prep, $Sig};
 
             const P: &Params = &$p;
 
             fn optimized(prep: &$Prep, msg: &[u8], sig: &[u8]) -> ([u64; $L], [u64; $L]) {
-                let mut ws = Box::<$Ws>::new_zeroed();
-                let ws = unsafe { ws.assume_init_mut() };
-                $Sig::try_from(sig).unwrap().__public_map(msg, prep, ws)
+                $Sig::try_from(sig).unwrap().__public_map(msg, prep)
             }
 
             fn check(pk: &[u8], prep: &$Prep, msg: &[u8], sig: &[u8]) -> bool {
@@ -111,5 +109,4 @@ diff_suite!(
     Mayo2Pubkey,
     Mayo2Signature,
     Mayo2PreparedPubkey,
-    Mayo2Workspace
 );

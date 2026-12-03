@@ -8,8 +8,9 @@ L1), optimised for Solana SBF programs.
   reference-generated signatures verify, and the optimised engine agrees
   with a spec-mirror verifier on the **whole evaluated vector** for valid,
   random and tampered inputs.
-- **~670k CU per verify, one transaction**, against a key stored in an
-  account.
+- **~680k CU per verify, one transaction**, reading the key straight out
+  of its account — **no heap, no scratch account**: the verify's ~14 KiB of
+  state lives on the SBF stack.
 - The 2 928-byte compact key goes on chain in **one TXv1 transaction**
   (SIMD-0385, 4 096 B) and is expanded into its **key account** by
   resumable, budget-filling instructions.
@@ -22,9 +23,9 @@ verifies need 2 and 3 transactions on Solana.
 
 [MAYO-C]: https://github.com/PQCMayo/MAYO-C
 
-| n  | m  | o  | k | compact pk | signature | prepared pk | verify workspace |
-|----|----|----|---|-----------:|----------:|------------:|-----------------:|
-| 86 | 64 | 13 | 5 |    2 928 B |     239 B |   119 712 B |   27 080 B (heap) |
+| n  | m  | o  | k | compact pk | signature | prepared pk |
+|----|----|----|---|-----------:|----------:|------------:|
+| 86 | 64 | 13 | 5 |    2 928 B |     239 B |   119 712 B |
 
 ## Benchmarks
 
@@ -34,7 +35,7 @@ SBPF v3, platform-tools v1.57), every instruction under the mainnet
 
 | operation                                   | cost                              |
 |---------------------------------------------|-----------------------------------|
-| verify (`Verify`, one transaction)           | **658k–678k CU**                  |
+| verify (`Verify`, one transaction, no heap)  | **674k–695k CU**                  |
 | key registration (`Register`, TXv1)          | 3 298 B transaction, 1.37M CU     |
 | key expansion (`Register` + 6 × `Expand`)    | 7 instructions, 9.49M CU total    |
 | verify transaction                           | 488 B                             |
@@ -42,13 +43,13 @@ SBPF v3, platform-tools v1.57), every instruction under the mainnet
 
 Where verify's compute goes (KAT 0):
 
-| phase                                   |   CU |
-|-----------------------------------------|-----:|
-| 2 × SHAKE256 (digest, `t ‖ λ-seed`)      |  20k |
-| λ: 172 AES-128 blocks + bit-slice        | 224k |
-| P walk: bins + `multiply_bins` per row   | 356k |
-| symmetric SPS slots                      |  56k |
-| `compute_rhs` + compare                  |   3k |
+| phase                                                        |   CU |
+|--------------------------------------------------------------|-----:|
+| 2 × SHAKE256 (digest, `t ‖ λ-seed`)                           |  20k |
+| P walk: bins, `multiply_bins`, λ (172 AES blocks), SPS fan    | 653k |
+| `compute_rhs` + compare                                       |   2k |
+
+λ alone is ~225k of the walk: AES-128 is ~1.15k CU per block on SBF.
 
 ## On-chain flow
 
@@ -62,8 +63,9 @@ Instruction data is `[tag][payload]`.
 2. **Expand.** `1 Expand` (permissionless, no payload) continues from the
    stored cursor until compute runs out, and marks the key ready on the
    last step. Each step is one AES-CTR seek, so any split works.
-3. **Verify.** `2 Verify` with `signature ‖ message`; the workspace is the
-   SBF heap (fits the default 32 KiB).
+3. **Verify.** `2 Verify` with `signature ‖ message`. The prepared key is
+   borrowed from the account in place; nothing touches the heap, so it
+   coexists with any allocator (e.g. pinocchio's).
 
 A TXv1 transaction gets **0** loaded-accounts-data budget unless it asks:
 set `loaded_accounts_data_size_limit` to cover the key account plus the
@@ -81,16 +83,14 @@ let signature = Mayo2Signature::try_from(&sig_bytes[..])?;
 let ok = signature.verify(message, &pubkey); // expands the key, then verifies
 ```
 
-### Prepared key + workspace (on chain)
+### Prepared key (on chain)
 
 ```rust
-use solana_mayo::{Mayo2PreparedPubkey, Mayo2Signature, Mayo2Workspace};
+use solana_mayo::{Mayo2PreparedPubkey, Mayo2Signature};
 
-// The prepared key lives in an account; borrow it zero-copy.
+// The prepared key lives in an account; borrow it zero-copy (8-aligned).
 let prepared = Mayo2PreparedPubkey::try_from_slice(&key_account_data[32..])?;
-// Scratch: the heap (no allocator in the program) or an account.
-let ws = unsafe { Mayo2Workspace::from_ptr(0x3_0000_0000 as *mut u8) };
-let ok = Mayo2Signature::try_from_slice(sig)?.verify_with_prepared(msg, prepared, ws);
+let ok = Mayo2Signature::try_from_slice(sig)?.verify_with_prepared(msg, prepared);
 ```
 
 ### Expanding a key in steps
@@ -104,18 +104,6 @@ cursor += done;                                              // until MAYO2_EXPA
 ```
 
 `prepare_into` does everything at once (host, or off-chain upload).
-
-### Resumable verify
-
-To spread a verify over several instructions (or interleave it with other
-work), keep the workspace in an account:
-
-```rust
-sig.begin_verify(msg, ws);
-let status = prepared.verify_step(ws, |unit| remaining_cu() > cost_of(unit));
-// Status::Pending → call verify_step again later; ws.message_digest()
-// binds the result to its message.
-```
 
 ## How it is fast
 
@@ -132,11 +120,15 @@ each of the 5 signature vectors, a GF(16) scalar × vector product, then a
   `s_c[j]` of each column (via a precomputed bin-pointer table), and one
   14-step `multiply_bins` per row and column turns 16 bins into
   `Σ v·bin[v]`.
-- **Symmetric slots, streamed.** `compute_rhs` only ever reads
-  `SPS[a][c] + SPS[c][a]`, so the `k²` contraction collapses to `k(k+1)/2`
-  slots sharing one bin set. Rows are counting-sorted into the order the
-  `multiply_bins` chains consume bins, so each slot streams straight into
-  a single register accumulator: no SPS bins are ever stored.
+- **Symmetric slots, nothing stored.** `compute_rhs` only ever reads
+  `SPS[a][c] + SPS[c][a]`, so the `k²` contraction collapses to 15 slots
+  sharing one bin set, and each row's `PS` fans straight into them. λ[r]
+  (two AES blocks) is derived for its row. Neither `PS`, `SPS` nor λ is
+  ever materialised.
+- **Stack, not heap.** The remaining state — 15 slot bin sets (7.5 KiB),
+  the bin-pointer table (3.4 KiB) and one row's bins (2.5 KiB) — is spread
+  over five nested `#[inline(never)]` frames, each under SBF's 4 KiB frame
+  cap (checked by `cargo build-sbf`), zeroed in place with `sol_memset_`.
 - **Budget-driven expansion.** Key expansion is split into AES runs with a
   caller budget check, so every instruction fills its 1.4M CU.
 - **SBF-specific details** that measured better: `sol_memset_` for bin
@@ -155,10 +147,10 @@ a spec-mirror reference.**
 - `BitSlice.lean` — the plane formulas for `·x`, `·x⁻¹`; the SWAR bit
   gathers behind the packed ↔ bit-sliced transpose.
 - `MultiplyBins.lean` — the 14-step schedule computes `Σ_v v·bins[v]` for
-  all `16¹⁶` inputs, and so does the streamed chain accumulator
-  (`chainAcc_eq_schedule`).
-- `Sps.lean` — binning, its order independence (`fill_perm`), the
-  symmetric-slot merge (`spsSlot_offdiag`), and λ folding.
+  all `16¹⁶` inputs.
+- `Sps.lean` — binning and its order independence (`fill_perm`), the
+  symmetric-slot merge (`symBins_offdiag`, `symBins_diag`), and λ folding
+  (`lam_fold_slot`).
 - `Reduction.lean` — `mul_z_mod_f` multiplies by `z` mod `f(z)`.
 - `Params.lean` — the parameter set, the whip table is a bijection onto
   unordered pairs, sizes, and the transaction budget (the compact key fits

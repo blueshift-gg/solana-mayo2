@@ -26,12 +26,12 @@
 //!   expansion as far as compute allows; marks the key ready on the last
 //!   step. Permissionless (the expansion is a function of the stored seed).
 //! - `2 Verify` — key account (readonly): `payload = signature ‖ message`.
-//!   Fails unless the signature is valid. Scratch is the SBF heap (~26 KiB,
-//!   within the default 32 KiB).
+//!   Fails unless the signature is valid. Reads the prepared key in place
+//!   and needs no heap (the verify's state lives on the stack).
 
 use solana_mayo::{
-    MAYO2_EXPAND_STEPS, MAYO2_PREPARED_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, MAYO2_WORKSPACE_LEN,
-    Mayo2PreparedPubkey, Mayo2Pubkey, Mayo2Signature, Mayo2Workspace,
+    MAYO2_EXPAND_STEPS, MAYO2_PREPARED_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey,
+    Mayo2Pubkey, Mayo2Signature,
 };
 use solana_program_error::ProgramError;
 
@@ -71,12 +71,6 @@ const ERR_ALREADY_REGISTERED: u64 = 5;
 
 /// Compute kept back after the expansion loop for the epilogue.
 const CU_RESERVE: u64 = 5_000;
-
-/// SBF heap start (`MM_HEAP_START`); the verify workspace lives here.
-#[cfg(any(target_arch = "bpf", target_os = "solana"))]
-const HEAP_START: usize = 0x3_0000_0000;
-
-const _: () = assert!(MAYO2_WORKSPACE_LEN <= 32 * 1024);
 
 const MAX_PERMITTED_DATA_INCREASE: usize = 10 * 1024;
 const NON_DUP_MARKER: u8 = 0xff;
@@ -200,28 +194,9 @@ fn verify(acct: KeyAccount, payload: &[u8]) -> Result<(), u64> {
     let (sig, msg) = payload
         .split_first_chunk::<MAYO2_SIGNATURE_LEN>()
         .ok_or(ProgramError::InvalidInstructionData)?;
-    // SAFETY: this program has no allocator, so nothing else uses the heap,
-    // and the workspace fits the default 32 KiB (asserted above).
-    let ws = unsafe { heap_workspace() };
-    if Mayo2Signature::from_ref(sig).verify_with_prepared(msg, prepared, ws) {
+    if Mayo2Signature::from_ref(sig).verify_with_prepared(msg, prepared) {
         Ok(())
     } else {
         Err(ERR_VERIFY_FAILED)
-    }
-}
-
-/// The verify workspace at the start of the SBF heap.
-///
-/// # Safety
-///
-/// Nothing else may use the heap.
-unsafe fn heap_workspace() -> &'static mut Mayo2Workspace {
-    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
-    {
-        unsafe { &mut *(HEAP_START as *mut Mayo2Workspace) }
-    }
-    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-    {
-        unreachable!("host builds never execute the entrypoint")
     }
 }

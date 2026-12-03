@@ -6,14 +6,12 @@
 use host_tests::mayo2_soak;
 
 macro_rules! soak_suite {
-    ($m:ident, $soak:ident, $Pk:ident, $Sig:ident, $Prep:ident, $Ws:ident) => {
+    ($m:ident, $soak:ident, $Pk:ident, $Sig:ident, $Prep:ident $(,)?) => {
         #[test]
         fn $m() {
-            use solana_mayo::{$Pk, $Prep, $Sig, $Ws};
+            use solana_mayo::{$Pk, $Prep, $Sig};
             let soak = $soak();
             assert_eq!(soak.len(), 128);
-            let mut ws = Box::<$Ws>::new_zeroed();
-            let ws = unsafe { ws.assume_init_mut() };
             let mut seed = 0x2545_f491_4f6c_dd1du64;
             let mut prep = None;
             let mut last_pk = Vec::new();
@@ -25,7 +23,7 @@ macro_rules! soak_suite {
                 let prep = prep.as_ref().unwrap();
                 let sig = $Sig::try_from(&r.sig[..]).unwrap();
                 assert!(
-                    sig.verify_with_prepared(&r.msg, prep, ws),
+                    sig.verify_with_prepared(&r.msg, prep),
                     "record {i} must verify"
                 );
 
@@ -43,7 +41,7 @@ macro_rules! soak_suite {
                 }
                 let sig = $Sig::try_from(&sig[..]).unwrap();
                 assert!(
-                    !sig.verify_with_prepared(&msg, prep, ws),
+                    !sig.verify_with_prepared(&msg, prep),
                     "record {i}: flipped bit {bit} accepted"
                 );
             }
@@ -57,5 +55,4 @@ soak_suite!(
     Mayo2Pubkey,
     Mayo2Signature,
     Mayo2PreparedPubkey,
-    Mayo2Workspace
 );

@@ -19,7 +19,7 @@
 //!
 //! `formal_verification/Mayo/BitSlice.lean` proves both formulas;
 //! `Mayo/MultiplyBins.lean` that [`multiply_bins`] (and the
-//! chain-accumulator form `verify::sps_slot` uses) computes `Σ v·bins[v]`;
+//! chain-accumulator form) computes `Σ v·bins[v]`;
 //! `Mayo/Reduction.lean` that [`mul_z_mod_f`] multiplies by `z` mod `f`.
 //!
 //! Functions keep a `const L: usize` limb count for the engine's generic
@@ -51,6 +51,7 @@ fn plane_mul_x_inv(s: [u64; 4]) -> [u64; 4] {
 }
 
 /// `x · v` on a bit-sliced m-vec.
+#[cfg(test)]
 #[inline(always)]
 pub fn mul_x<const L: usize>(v: &mut [u64; L]) {
     let [a, b, c, d] = plane_mul_x([v[0], v[1], v[2], v[3]]);
@@ -58,6 +59,7 @@ pub fn mul_x<const L: usize>(v: &mut [u64; L]) {
 }
 
 /// `x⁻¹ · v` on a bit-sliced m-vec.
+#[cfg(test)]
 #[inline(always)]
 pub fn mul_x_inv<const L: usize>(v: &mut [u64; L]) {
     let [a, b, c, d] = plane_mul_x_inv([v[0], v[1], v[2], v[3]]);

@@ -33,13 +33,10 @@
 //! steps — see [`Mayo2Pubkey::prepare_p3_into`] and
 //! [`Mayo2Pubkey::expand_steps_while`].
 //!
-//! Verify needs a caller-owned [`Mayo2Workspace`]: point it at the SBF heap
-//! (~26 KiB fits the default 32 KiB) and call
-//! [`Mayo2Signature::verify_with_prepared`] — ~660k CU, one transaction. To
-//! spread a verify over several instructions, keep the workspace in an
-//! account: [`Mayo2Signature::begin_verify`], then
-//! [`Mayo2PreparedPubkey::verify_step`] until it stops returning
-//! [`Status::Pending`].
+//! [`Mayo2Signature::verify_with_prepared`] then verifies against the
+//! account's bytes in place — ~670k CU, one transaction — with **no heap
+//! and no scratch account**: its ~14 KiB of state lives on the SBF stack,
+//! spread over nested frames under the 4 KiB frame cap.
 //!
 //! # Security notes
 //!
@@ -59,7 +56,6 @@ pub mod params;
 mod verify;
 
 pub use params::{LAMBDA_SEED_BYTES, PK_SEED_BYTES};
-pub use verify::{Status, Unit, Workspace};
 
 /// AES blocks per run in `expand_steps_while` (one AES-CTR call and one
 /// budget check each): long enough to amortise the call, short enough that
@@ -73,11 +69,9 @@ macro_rules! mayo_variant {
         Pubkey: $Pubkey:ident,
         Signature: $Signature:ident,
         Prepared: $Prepared:ident,
-        Workspace: $Ws:ident,
         PUBKEY_LEN: $PK_LEN:ident,
         SIGNATURE_LEN: $SIG_LEN:ident,
         PREPARED_LEN: $PREP_LEN:ident,
-        WORKSPACE_LEN: $WS_LEN:ident,
         EXPAND_STEPS: $STEPS:ident $(,)?
     ) => {
         #[doc = concat!("Compact ", $name, " public key length (`pk_seed ‖ P3`).")]
@@ -86,19 +80,8 @@ macro_rules! mayo_variant {
         pub const $SIG_LEN: usize = params::$p::SIGNATURE_LEN;
         #[doc = concat!("Prepared (expanded, bit-sliced) ", $name, " public key length.")]
         pub const $PREP_LEN: usize = params::$p::PREPARED_LEN;
-        #[doc = concat!("Bytes of scratch one ", $name, " verify needs (see [`", stringify!($Ws), "`]).")]
-        pub const $WS_LEN: usize = <$Ws>::LEN;
         #[doc = concat!("Resumable expansion steps covering ", $name, "'s `P1 ‖ P2`.")]
         pub const $STEPS: usize = params::$p::EXPAND_STEPS;
-
-        #[doc = concat!("Verify scratch for ", $name, ". Caller-owned: on SBF point it at the heap ")]
-        #[doc = "with [`Workspace::from_ptr`]; on the host [`Box`](alloc::boxed::Box) it."]
-        pub type $Ws = verify::Workspace<
-            { params::$p::N },
-            { params::$p::K },
-            { params::$p::L },
-            { params::$p::KS },
-        >;
 
         #[doc = concat!("Wire-encoded ", $name, " compact public key.")]
         ///
@@ -117,7 +100,10 @@ macro_rules! mayo_variant {
         impl TryFrom<&[u8]> for $Pubkey {
             type Error = ProgramError;
             fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
-                value.try_into().map(Self).map_err(|_| ProgramError::InvalidArgument)
+                value
+                    .try_into()
+                    .map(Self)
+                    .map_err(|_| ProgramError::InvalidArgument)
             }
         }
 
@@ -130,8 +116,9 @@ macro_rules! mayo_variant {
 
             /// Borrow a slice as a key, length-checked, no copy.
             pub fn try_from_slice(bytes: &[u8]) -> Result<&Self, ProgramError> {
-                let array: &[u8; $PK_LEN] =
-                    bytes.try_into().map_err(|_| ProgramError::InvalidArgument)?;
+                let array: &[u8; $PK_LEN] = bytes
+                    .try_into()
+                    .map_err(|_| ProgramError::InvalidArgument)?;
                 Ok(Self::from_ref(array))
             }
 
@@ -167,7 +154,10 @@ macro_rules! mayo_variant {
             pub fn prepare_p3_into(&self, out: &mut [u8; $PREP_LEN]) -> Result<(), ProgramError> {
                 use params::$p::*;
                 let cells = cells_mut::<{ L }>(out)?;
-                expand::expand_p3::<{ L }>(&self.0[PK_SEED_BYTES..], &mut cells[P1_VECS + P2_VECS..]);
+                expand::expand_p3::<{ L }>(
+                    &self.0[PK_SEED_BYTES..],
+                    &mut cells[P1_VECS + P2_VECS..],
+                );
                 Ok(())
             }
 
@@ -186,7 +176,9 @@ macro_rules! mayo_variant {
                 count: usize,
             ) -> Result<(), ProgramError> {
                 use params::$p::*;
-                let end = first.checked_add(count).ok_or(ProgramError::InvalidArgument)?;
+                let end = first
+                    .checked_add(count)
+                    .ok_or(ProgramError::InvalidArgument)?;
                 if end > EXPAND_STEPS {
                     return Err(ProgramError::InvalidArgument);
                 }
@@ -250,7 +242,10 @@ macro_rules! mayo_variant {
         impl TryFrom<&[u8]> for $Signature {
             type Error = ProgramError;
             fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
-                value.try_into().map(Self).map_err(|_| ProgramError::InvalidArgument)
+                value
+                    .try_into()
+                    .map(Self)
+                    .map_err(|_| ProgramError::InvalidArgument)
             }
         }
 
@@ -273,8 +268,9 @@ macro_rules! mayo_variant {
 
             /// Borrow a slice as a signature, length-checked, no copy.
             pub fn try_from_slice(bytes: &[u8]) -> Result<&Self, ProgramError> {
-                let array: &[u8; $SIG_LEN] =
-                    bytes.try_into().map_err(|_| ProgramError::InvalidArgument)?;
+                let array: &[u8; $SIG_LEN] = bytes
+                    .try_into()
+                    .map_err(|_| ProgramError::InvalidArgument)?;
                 Ok(Self::from_ref(array))
             }
 
@@ -288,15 +284,10 @@ macro_rules! mayo_variant {
                 &self.0
             }
 
-            /// Verify against a prepared key, using `ws` as scratch.
-            /// Returns `false` on any mismatch; never panics.
+            /// Verify against a prepared key (zero-copy; no heap). Returns
+            /// `false` on any mismatch; never panics.
             #[inline(never)]
-            pub fn verify_with_prepared(
-                &self,
-                message: &[u8],
-                prepared: &$Prepared,
-                ws: &mut $Ws,
-            ) -> bool {
+            pub fn verify_with_prepared(&self, message: &[u8], prepared: &$Prepared) -> bool {
                 use params::$p::*;
                 verify::verify_prepared::<{ N }, { V }, { O }, { K }, { L }, { KS }>(
                     &Self::SHAPE,
@@ -304,18 +295,7 @@ macro_rules! mayo_variant {
                     prepared.cells(),
                     message,
                     &self.0,
-                    ws,
                 )
-            }
-
-            /// Start a verify that is resumed across instructions (or
-            /// transactions): hash, derive `t` and the λ seed, decode `s` into
-            /// `ws`. Then call
-            #[doc = concat!("[`", stringify!($Prepared), "::verify_step`] until it is no longer")]
-            /// [`Status::Pending`]. `ws` must stay where the steps can reach it
-            /// (e.g. an account); everything the remaining steps need is in it.
-            pub fn begin_verify(&self, message: &[u8], ws: &mut $Ws) {
-                verify::begin(&Self::SHAPE, message, &self.0, ws);
             }
 
             /// Test hook (not API): the packed bytes of `P*(s) + L(s)` and of
@@ -325,7 +305,6 @@ macro_rules! mayo_variant {
                 &self,
                 message: &[u8],
                 prepared: &$Prepared,
-                ws: &mut $Ws,
             ) -> ([u64; params::$p::L], [u64; params::$p::L]) {
                 use params::$p::*;
                 let (y, t) = verify::public_map::<{ N }, { V }, { O }, { K }, { L }, { KS }>(
@@ -334,13 +313,12 @@ macro_rules! mayo_variant {
                     prepared.cells(),
                     message,
                     &self.0,
-                    ws,
                 );
                 (gf16::to_packed(&y), gf16::to_packed(&t))
             }
 
             /// Host-only convenience: expand `pubkey` and verify, allocating
-            /// the prepared key and workspace on the heap. Always `false` on
+            /// the prepared key on the heap. Always `false` on
             /// SBF — there, register the key once and use
             /// [`verify_with_prepared`](Self::verify_with_prepared).
             pub fn verify(&self, message: &[u8], pubkey: &$Pubkey) -> bool {
@@ -352,8 +330,7 @@ macro_rules! mayo_variant {
                 #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
                 {
                     let prepared = $Prepared::new_boxed(pubkey);
-                    let mut ws = alloc_workspace::<$Ws>();
-                    self.verify_with_prepared(message, &prepared, &mut ws)
+                    self.verify_with_prepared(message, &prepared)
                 }
             }
         }
@@ -392,8 +369,9 @@ macro_rules! mayo_variant {
 
             /// Length- and alignment-checked [`from_ref`](Self::from_ref).
             pub fn try_from_slice(bytes: &[u8]) -> Result<&Self, ProgramError> {
-                let array: &[u8; $PREP_LEN] =
-                    bytes.try_into().map_err(|_| ProgramError::InvalidArgument)?;
+                let array: &[u8; $PREP_LEN] = bytes
+                    .try_into()
+                    .map_err(|_| ProgramError::InvalidArgument)?;
                 if !(array.as_ptr() as usize).is_multiple_of(8) {
                     return Err(ProgramError::InvalidArgument);
                 }
@@ -412,26 +390,6 @@ macro_rules! mayo_variant {
                 }
             }
 
-            /// Resume a verify started with
-            #[doc = concat!("[`", stringify!($Signature), "::begin_verify`] against this key, running")]
-            /// units of work while `budget(unit)` returns `true` (asked before
-            /// each unit). Returns [`Status::Pending`] if it stopped early;
-            /// call again — with the same `ws` and key — to continue. A
-            /// finished `ws` keeps returning its result.
-            ///
-            /// The caller must use the same key for every step of one verify:
-            /// the workspace does not record which key it was walking.
-            pub fn verify_step(&self, ws: &mut $Ws, budget: impl FnMut(Unit) -> bool) -> Status {
-                use params::$p::*;
-                verify::step::<{ N }, { V }, { O }, { K }, { L }, { KS }>(
-                    &$Signature::SHAPE,
-                    &$Signature::SLOTS,
-                    self.cells(),
-                    ws,
-                    budget,
-                )
-            }
-
             /// Test hook (not API): the bit-sliced m-vecs `P1 ‖ P2 ‖ P3`.
             #[doc(hidden)]
             pub fn __cells(&self) -> &[[u64; params::$p::L]] {
@@ -441,8 +399,10 @@ macro_rules! mayo_variant {
             /// Host-only: expand `pubkey` into a heap-allocated prepared key.
             #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
             pub fn new_boxed(pubkey: &$Pubkey) -> alloc::boxed::Box<Self> {
-                let mut b = alloc_workspace::<Self>();
-                pubkey.prepare_into(&mut b.epk).expect("boxed prepared key is aligned");
+                let mut b = alloc_zeroed::<Self>();
+                pubkey
+                    .prepare_into(&mut b.epk)
+                    .expect("boxed prepared key is aligned");
                 b
             }
         }
@@ -468,9 +428,9 @@ extern crate alloc;
 /// Heap-allocate a `T` that is valid for any bit pattern, without building
 /// it on the stack first.
 #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-fn alloc_workspace<T>() -> alloc::boxed::Box<T> {
-    // SAFETY: only instantiated with `Workspace` / prepared-key types,
-    // which are plain integers / raw pointers (any bit pattern is valid).
+fn alloc_zeroed<T>() -> alloc::boxed::Box<T> {
+    // SAFETY: only instantiated with prepared-key types, which are plain
+    // bytes (any bit pattern is valid).
     unsafe { alloc::boxed::Box::<T>::new_zeroed().assume_init() }
 }
 
@@ -480,11 +440,9 @@ mayo_variant! {
     Pubkey: Mayo2Pubkey,
     Signature: Mayo2Signature,
     Prepared: Mayo2PreparedPubkey,
-    Workspace: Mayo2Workspace,
     PUBKEY_LEN: MAYO2_PUBKEY_LEN,
     SIGNATURE_LEN: MAYO2_SIGNATURE_LEN,
     PREPARED_LEN: MAYO2_PREPARED_PUBKEY_LEN,
-    WORKSPACE_LEN: MAYO2_WORKSPACE_LEN,
     EXPAND_STEPS: MAYO2_EXPAND_STEPS,
 }
 
@@ -504,7 +462,4 @@ mod tests {
         let sig = Mayo2Signature::from_bytes([0u8; MAYO2_SIGNATURE_LEN]);
         assert!(!sig.verify(b"msg", &pk));
     }
-
-    // The one-shot verify workspace fits the default 32 KiB SBF heap.
-    const _: () = assert!(MAYO2_WORKSPACE_LEN <= 32 * 1024);
 }

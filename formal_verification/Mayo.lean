@@ -34,16 +34,17 @@
 --      x chain CHAIN_X, run sequentially) computes Σ_v v·bins[v] for all
 --      16¹⁶ inputs (linearity + 16 one-hot cases), and therefore —
 --      coefficient by coefficient — on whole bit-sliced m-vecs.
---      The chain-accumulator-from-zero form used by `verify.rs::sps_slot`
---      (`acc = x⁻¹·acc; acc ^= bin_v`, bins never stored) equals the
+--      The chain-accumulator-from-zero form (`acc = x⁻¹·acc; acc ^= bin_v`,
+--      bins never stored — the streamed-SPS engine on the `mayo-1-2-3`
+--      branch; main's stack engine stores the bins instead) equals the
 --      schedule for any XOR-commutative vector type whose scalings fix 0
 --      (`chainAcc_eq_schedule`), hence also Σ_v v·bin_v (`chainAcc_correct`,
 --      `chainAcc_planes`).
---   4. SPS: the binning identity, its order independence (`fill_perm`:
---      `group_rows`' counting sort only permutes the fill), the
---      symmetric-pair merge (one bin set per unordered pair yields
---      SPS[a][c] + SPS[c][a]; `spsSlot_offdiag` for the streamed
---      chain-accumulator form), and λ folding into PS column 0.
+--   4. SPS: the binning identity and its order independence (`fill_perm`),
+--      the symmetric-pair merge main's `verify.rs` uses (one bin set per
+--      unordered pair yields SPS[a][c] + SPS[c][a]: `symBins_offdiag`,
+--      `symBins_diag`; `spsSlot_offdiag` for the streamed form), and λ
+--      folding into PS column 0 (`lam_fold_slot`).
 --   5. Parameters: MAYO-2 verbatim from `src/params.rs`; the whipping table
 --      is a bijection onto unordered pairs; key / signature sizes and the
 --      Solana transaction-size budget.
