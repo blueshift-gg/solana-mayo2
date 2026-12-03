@@ -34,7 +34,7 @@
 //! [`Mayo2Pubkey::expand_steps_while`].
 //!
 //! [`Mayo2Signature::verify_with_prepared`] then verifies against the
-//! account's bytes in place — ~670k CU, one transaction — with **no heap
+//! account's bytes in place — ~650k CU, one transaction — with **no heap
 //! and no scratch account**: its ~14 KiB of state lives on the SBF stack,
 //! spread over nested frames under the 4 KiB frame cap.
 //!

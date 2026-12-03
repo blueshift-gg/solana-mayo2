@@ -139,6 +139,29 @@ pub fn aes128_encrypt_block(block: &mut [u8; 16], rk: &Aes128RoundKeys) {
 /// columns inline, encrypt, write 4 × u32 to output).
 #[inline]
 pub fn aes128_encrypt_columns(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
+    // On SBF, the hand-scheduled kernel in `asm/aes128.s` (same T-tables,
+    // ~1000 instructions per block vs ~1290 from LLVM).
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    {
+        unsafe extern "C" {
+            fn mayo_aes128_block(rk: *const u32, input: *const u32, out: *mut u32);
+        }
+        let mut out = [0u32; 4];
+        // SAFETY: the kernel reads 44 + 4 words and writes 4.
+        unsafe { mayo_aes128_block(rk.as_ptr(), cols.as_ptr(), out.as_mut_ptr()) };
+        out
+    }
+    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+    {
+        encrypt_columns_rust(cols, rk)
+    }
+}
+
+/// The portable T-table block (host builds, and the reference the sBPF
+/// kernel is generated from).
+#[inline]
+#[cfg_attr(any(target_arch = "bpf", target_os = "solana"), allow(dead_code))]
+fn encrypt_columns_rust(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
     let [mut s0, mut s1, mut s2, mut s3] = cols;
 
     // Initial AddRoundKey.

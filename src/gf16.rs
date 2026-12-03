@@ -83,6 +83,25 @@ pub const CHAIN_X: [usize; 7] = [11, 12, 6, 3, 8, 4, 2];
 /// completion.
 #[inline]
 pub fn multiply_bins<const L: usize>(bins: &[[u64; L]; 16], out: &mut [u64; L]) {
+    // On SBF, the hand-scheduled kernel in `asm/multiply_bins.s` (same
+    // schedule; ~143 instructions vs ~186 from LLVM).
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    {
+        unsafe extern "C" {
+            fn mayo_multiply_bins(bins: *const u64, out: *mut u64);
+        }
+        // SAFETY: L = 4: 16 bins × 4 limbs read, 4 limbs written.
+        unsafe { mayo_multiply_bins(bins.as_ptr() as *const u64, out.as_mut_ptr()) };
+    }
+    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+    multiply_bins_rust(bins, out);
+}
+
+/// The portable schedule (host builds, and the reference the sBPF kernel is
+/// generated from).
+#[inline]
+#[cfg_attr(any(target_arch = "bpf", target_os = "solana"), allow(dead_code))]
+fn multiply_bins_rust<const L: usize>(bins: &[[u64; L]; 16], out: &mut [u64; L]) {
     let ld = |v: usize| {
         let b = &bins[v];
         [b[0], b[1], b[2], b[3]]

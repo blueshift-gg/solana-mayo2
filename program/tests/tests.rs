@@ -5,7 +5,7 @@
 //! — registration is *designed* to fill that budget and resume — and the
 //! printed compute units are the README benchmark numbers.
 
-use host_tests::{Kat, mayo2_kats};
+use host_tests::{Kat, mayo2_kats, mayo2_soak};
 use mollusk_svm::Mollusk;
 use mollusk_svm::result::InstructionResult;
 use solana_account::Account;
@@ -345,4 +345,39 @@ fn transactions_fit_txv1() {
         "registration tx is {reg} B"
     );
     assert!(ver <= LEGACY_MAX, "verify tx is {ver} B");
+}
+
+/// The sBPF kernels (`asm/`) only run on chain, so check them there on the
+/// whole MAYO-C soak corpus (4 keys × 32 signatures): every signature
+/// verifies, and a single flipped bit in each is rejected.
+#[test]
+fn soak_corpus_on_chain() {
+    let (m, program_id) = mollusk();
+    let soak = mayo2_soak();
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut account = None;
+    let mut last_pk = Vec::new();
+    for (i, r) in soak.iter().enumerate() {
+        if r.pk != last_pk {
+            account = Some(ready_account(&program_id, &r.pk));
+            last_pk = r.pk.clone();
+        }
+        let acct = account.clone().unwrap();
+        ok(
+            &verify(&m, program_id, acct.clone(), &r.sig, &r.msg),
+            &format!("soak record {i}"),
+        );
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        let mut sig = r.sig.clone();
+        let bit = (seed % (8 * sig.len() as u64)) as usize;
+        sig[bit / 8] ^= 1 << (bit % 8);
+        assert!(
+            verify(&m, program_id, acct, &sig, &r.msg)
+                .program_result
+                .is_err(),
+            "soak record {i}: flipped signature bit {bit} accepted"
+        );
+    }
 }
