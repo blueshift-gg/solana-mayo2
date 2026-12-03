@@ -86,19 +86,20 @@ static TE3: [u32; 256] = build_te(3);
 pub struct Aes128RoundKeys {
     /// The 44 schedule words, little-endian columns.
     pub w: [u32; 44],
-    /// The same words in the sBPF kernel's byte-pair form ([`pair_form`],
-    /// see `asm/gen_aes.py`).
+    /// The same words in the sBPF kernel's form: byte `b` of word `i`,
+    /// times 8, in the 16-bit field `b` of `x[i]` (see `asm/gen_aes.py`).
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     pub x: [u64; 44],
 }
 
-/// Bytes `0‖1` of `w` shifted left by 4 into the low half, bytes `2‖3`
-/// shifted left by 4 into the high half: each half is a byte offset into the
-/// kernel's 16-byte-entry pair tables (the kernel's state form).
+/// Byte `b` of `w`, times 8, into 16-bit field `b` (the kernel's state form).
 #[cfg_attr(not(any(target_arch = "bpf", target_os = "solana")), allow(dead_code))]
 #[inline(always)]
-pub const fn pair_form(w: u32) -> u64 {
-    ((w as u64 & 0xffff) << 4) | ((w as u64 >> 16) << 36)
+pub const fn spread8(w: u32) -> u64 {
+    let mut y = w as u64;
+    y = (y | (y << 16)) & 0x0000_FFFF_0000_FFFF;
+    y = (y | (y << 8)) & 0x00FF_00FF_00FF_00FF;
+    y << 3
 }
 
 /// `KeyExpansion` (FIPS-197 §5.2) for AES-128.
@@ -107,7 +108,7 @@ pub fn aes128_key_schedule(key: &[u8; 16]) -> Aes128RoundKeys {
     Aes128RoundKeys {
         w: rk,
         #[cfg(any(target_arch = "bpf", target_os = "solana"))]
-        x: core::array::from_fn(|i| pair_form(rk[i])),
+        x: core::array::from_fn(|i| spread8(rk[i])),
     }
 }
 
@@ -165,11 +166,11 @@ pub fn aes128_encrypt_block(block: &mut [u8; 16], rk: &Aes128RoundKeys) {
 #[inline]
 pub fn aes128_encrypt_columns(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
     // On SBF, the hand-scheduled kernel in `asm/aes128.s` (same T-tables,
-    // byte-pair tables, ~600 instructions per block vs ~1290 from LLVM).
+    // ~1000 instructions per block vs ~1290 from LLVM).
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     {
         unsafe extern "C" {
-            fn mayo_aes128_block(rk: *const u32, rkp: *const u64, input: *const u32, out: *mut u32);
+            fn mayo_aes128_block(rk: *const u32, rkx: *const u64, input: *const u32, out: *mut u32);
         }
         let mut out = [0u32; 4];
         // SAFETY: the kernel reads 44 + 44 + 4 words and writes 4.

@@ -4,92 +4,135 @@
     .type mayo_aes128_block,@function
 mayo_aes128_block:
     stxdw [r10 - 8], r4
-    ldxh r5, [r3 + 0]
-    lsh64 r5, 4
-    ldxh r0, [r3 + 2]
-    lsh64 r0, 36
+    lddw r9, mayo_aes_tex
+    ldxw r5, [r3 + 0]
+    mov64 r0, r5
+    lsh64 r0, 16
     or64 r5, r0
+    lddw r0, 0x0000FFFF0000FFFF
+    and64 r5, r0
+    mov64 r0, r5
+    lsh64 r0, 8
+    or64 r5, r0
+    lddw r0, 0x00FF00FF00FF00FF
+    and64 r5, r0
+    lsh64 r5, 3
     ldxdw r0, [r2 + 0]
     xor64 r5, r0
     stxdw [r10 -40], r5
-    ldxh r6, [r3 + 4]
-    lsh64 r6, 4
-    ldxh r0, [r3 + 6]
-    lsh64 r0, 36
+    ldxw r6, [r3 + 4]
+    mov64 r0, r6
+    lsh64 r0, 16
     or64 r6, r0
+    lddw r0, 0x0000FFFF0000FFFF
+    and64 r6, r0
+    mov64 r0, r6
+    lsh64 r0, 8
+    or64 r6, r0
+    lddw r0, 0x00FF00FF00FF00FF
+    and64 r6, r0
+    lsh64 r6, 3
     ldxdw r0, [r2 + 8]
     xor64 r6, r0
     stxdw [r10 -32], r6
-    ldxh r7, [r3 + 8]
-    lsh64 r7, 4
-    ldxh r0, [r3 + 10]
-    lsh64 r0, 36
+    ldxw r7, [r3 + 8]
+    mov64 r0, r7
+    lsh64 r0, 16
     or64 r7, r0
+    lddw r0, 0x0000FFFF0000FFFF
+    and64 r7, r0
+    mov64 r0, r7
+    lsh64 r0, 8
+    or64 r7, r0
+    lddw r0, 0x00FF00FF00FF00FF
+    and64 r7, r0
+    lsh64 r7, 3
     ldxdw r0, [r2 + 16]
     xor64 r7, r0
     stxdw [r10 -24], r7
-    ldxh r8, [r3 + 12]
-    lsh64 r8, 4
-    ldxh r0, [r3 + 14]
-    lsh64 r0, 36
+    ldxw r8, [r3 + 12]
+    mov64 r0, r8
+    lsh64 r0, 16
     or64 r8, r0
+    lddw r0, 0x0000FFFF0000FFFF
+    and64 r8, r0
+    mov64 r0, r8
+    lsh64 r0, 8
+    or64 r8, r0
+    lddw r0, 0x00FF00FF00FF00FF
+    and64 r8, r0
+    lsh64 r8, 3
     ldxdw r0, [r2 + 24]
     xor64 r8, r0
     stxdw [r10 -16], r8
-    lddw r9, mayo_aes_pair0
-    lddw r3, mayo_aes_pair1
     ldxdw r5, [r2 + 32]
     ldxdw r6, [r2 + 40]
     ldxdw r7, [r2 + 48]
     ldxdw r8, [r2 + 56]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -98,54 +141,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 72]
     ldxdw r7, [r2 + 80]
     ldxdw r8, [r2 + 88]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -154,54 +213,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 104]
     ldxdw r7, [r2 + 112]
     ldxdw r8, [r2 + 120]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -210,54 +285,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 136]
     ldxdw r7, [r2 + 144]
     ldxdw r8, [r2 + 152]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -266,54 +357,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 168]
     ldxdw r7, [r2 + 176]
     ldxdw r8, [r2 + 184]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -322,54 +429,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 200]
     ldxdw r7, [r2 + 208]
     ldxdw r8, [r2 + 216]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -378,54 +501,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 232]
     ldxdw r7, [r2 + 240]
     ldxdw r8, [r2 + 248]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -434,54 +573,70 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 264]
     ldxdw r7, [r2 + 272]
     ldxdw r8, [r2 + 280]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
@@ -490,111 +645,155 @@ mayo_aes128_block:
     ldxdw r6, [r2 + 296]
     ldxdw r7, [r2 + 304]
     ldxdw r8, [r2 + 312]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxdw r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxdw r0, [r0 + 2048]
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxdw r0, [r0 + 4096]
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxdw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
-    add64 r0, r3
-    ldxdw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxdw r4, [r0 + 8]
-    xor64 r5, r4
+    ldxdw r0, [r0 + 6144]
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxdw r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxdw r0, [r0 + 2048]
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxdw r0, [r0 + 4096]
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxdw r0, [r0 + 6144]
+    xor64 r5, r0
     stxdw [r10 -40], r5
     stxdw [r10 -32], r6
     stxdw [r10 -24], r7
     stxdw [r10 -16], r8
-    lddw r9, mayo_aes_final
+    lddw r9, mayo_aes_sbox8
     ldxw r5, [r1 + 160]
     ldxw r6, [r1 + 164]
     ldxw r7, [r1 + 168]
     ldxw r8, [r1 + 172]
-    ldxw r0, [r10 -40]
+    ldxh r0, [r10 -40]
     add64 r0, r9
-    ldxw r4, [r0 + 0]
-    xor64 r5, r4
-    ldxw r4, [r0 + 4]
-    xor64 r8, r4
-    ldxw r0, [r10 -36]
+    ldxb r0, [r0 + 0]
+    xor64 r5, r0
+    ldxh r0, [r10 -38]
     add64 r0, r9
-    ldxw r4, [r0 + 8]
-    xor64 r7, r4
-    ldxw r4, [r0 + 12]
-    xor64 r6, r4
-    ldxw r0, [r10 -32]
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 8
+    xor64 r8, r0
+    ldxh r0, [r10 -36]
     add64 r0, r9
-    ldxw r4, [r0 + 0]
-    xor64 r6, r4
-    ldxw r4, [r0 + 4]
-    xor64 r5, r4
-    ldxw r0, [r10 -28]
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 16
+    xor64 r7, r0
+    ldxh r0, [r10 -34]
     add64 r0, r9
-    ldxw r4, [r0 + 8]
-    xor64 r8, r4
-    ldxw r4, [r0 + 12]
-    xor64 r7, r4
-    ldxw r0, [r10 -24]
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 24
+    xor64 r6, r0
+    ldxh r0, [r10 -32]
     add64 r0, r9
-    ldxw r4, [r0 + 0]
-    xor64 r7, r4
-    ldxw r4, [r0 + 4]
-    xor64 r6, r4
-    ldxw r0, [r10 -20]
+    ldxb r0, [r0 + 0]
+    xor64 r6, r0
+    ldxh r0, [r10 -30]
     add64 r0, r9
-    ldxw r4, [r0 + 8]
-    xor64 r5, r4
-    ldxw r4, [r0 + 12]
-    xor64 r8, r4
-    ldxw r0, [r10 -16]
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 8
+    xor64 r5, r0
+    ldxh r0, [r10 -28]
     add64 r0, r9
-    ldxw r4, [r0 + 0]
-    xor64 r8, r4
-    ldxw r4, [r0 + 4]
-    xor64 r7, r4
-    ldxw r0, [r10 -12]
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 16
+    xor64 r8, r0
+    ldxh r0, [r10 -26]
     add64 r0, r9
-    ldxw r4, [r0 + 8]
-    xor64 r6, r4
-    ldxw r4, [r0 + 12]
-    xor64 r5, r4
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 24
+    xor64 r7, r0
+    ldxh r0, [r10 -24]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    xor64 r7, r0
+    ldxh r0, [r10 -22]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 8
+    xor64 r6, r0
+    ldxh r0, [r10 -20]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 16
+    xor64 r5, r0
+    ldxh r0, [r10 -18]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 24
+    xor64 r8, r0
+    ldxh r0, [r10 -16]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    xor64 r8, r0
+    ldxh r0, [r10 -14]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 8
+    xor64 r7, r0
+    ldxh r0, [r10 -12]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 16
+    xor64 r6, r0
+    ldxh r0, [r10 -10]
+    add64 r0, r9
+    ldxb r0, [r0 + 0]
+    lsh64 r0, 24
+    xor64 r5, r0
     ldxdw r0, [r10 - 8]
     stxw [r0 + 0], r5
     stxw [r0 + 4], r6
@@ -603,10 +802,326 @@ mayo_aes128_block:
     exit
 
     .section .rodata
-    .p2align 4
-mayo_aes_pair0:
-    .incbin "aes_pair0.bin"
-mayo_aes_pair1:
-    .incbin "aes_pair1.bin"
-mayo_aes_final:
-    .incbin "aes_final.bin"
+    .p2align 3
+mayo_aes_tex:
+    .quad 0x0528031803180630, 0x042003e003e007c0, 0x04c803b803b80770, 0x046803d803d807b0
+    .quad 0x00680790079007f8, 0x05e80358035806b0, 0x05880378037806f0, 0x02a0062806280488
+    .quad 0x0280018001800300, 0x0018000800080010, 0x0548033803380670, 0x03e80158015802b0
+    .quad 0x00c807f007f00738, 0x031006b806b805a8, 0x0730055805580268, 0x04d003b003b00760
+    .quad 0x0228065006500478, 0x04e80410041000f8, 0x0200064806480448, 0x043803e803e807d0
+    .quad 0x00a807d007d00778, 0x075802c802c80590, 0x0648023802380470, 0x00580780078007d8
+    .quad 0x0760056805680208, 0x033806a006a00598, 0x07e80510051002f8, 0x0750057805780228
+    .quad 0x05f804e004e00118, 0x07b8052005200298, 0x04b0039003900720, 0x02d80600060004d8
+    .quad 0x061005b805b803a8, 0x00e007e807e80708, 0x05700498049801e8, 0x0350013001300260
+    .quad 0x02d001b001b00360, 0x020801f801f803f0, 0x001007b807b807a8, 0x0278066006600418
+    .quad 0x02e001a001a00340, 0x07a0052805280288, 0x01a0072807280688, 0x00400788078807c8
+    .quad 0x0498038803880710, 0x039806c006c00558, 0x0298018801880310, 0x01f800a800a80150
+    .quad 0x0060002000200040, 0x02900638063804a8, 0x0328011801180230, 0x02f00618061804e8
+    .quad 0x014000c000c00180, 0x050804b004b001b8, 0x0078002800280050, 0x05a804d004d00178
+    .quad 0x0048003800380070, 0x01b0009000900120, 0x04d80400040000d8, 0x01e80710071006f8
+    .quad 0x0130075807580668, 0x0348013801380270, 0x06680590059003f8, 0x04f803a803a80750
+    .quad 0x00d8004800480090, 0x04f00418041800e8, 0x03a00160016002c0, 0x017000d000d001a0
+    .quad 0x016800d800d801b0, 0x05900370037006e0, 0x077002d002d005a0, 0x07d80500050002d8
+    .quad 0x07b0029002900520, 0x026801d801d803b0, 0x030806b006b005b8, 0x06700598059803e8
+    .quad 0x03d8014801480290, 0x01f00718071806e8, 0x03880178017802f0, 0x04b8042004200098
+    .quad 0x07a8029802980530, 0x03400688068805c8, 0x0000000000000000, 0x0160076807680608
+    .quad 0x0300010001000200, 0x00f807e007e00718, 0x06400588058803c8, 0x076802d802d805b0
+    .quad 0x05f00350035006a0, 0x0230065806580468, 0x06c805f005f00338, 0x025801c801c80390
+    .quad 0x06f00250025004a0, 0x06a00260026004c0, 0x074002c002c00580, 0x0250067806780428
+    .quad 0x03580680068005d8, 0x0150077807780628, 0x0728055005500278, 0x00b007d807d80768
+    .quad 0x0628021802180430, 0x06b80268026804d0, 0x02a8019801980330, 0x04a0042804280088
+    .quad 0x0678022802280450, 0x008007c807c80748, 0x0030001000100020, 0x040803f803f807f0
+    .quad 0x0780028002800500, 0x022001e001e003c0, 0x05d004f804f80128, 0x0718054005400258
+    .quad 0x0798028802880510, 0x07f00518051802e8, 0x0600020002000400, 0x0450047804780028
+    .quad 0x05680490049001f8, 0x05e004e804e80108, 0x024001c001c00380, 0x002007a807a80788
+    .quad 0x06f805e005e00318, 0x060805b005b003b8, 0x03a806d006d00578, 0x0318010801080210
+    .quad 0x0180008000800100, 0x00d007f807f80728, 0x00700798079807e8, 0x03680690069005f8
+    .quad 0x0260066806680408, 0x00a00060006000c0, 0x01a8009800980130, 0x0178076007600618
+    .quad 0x070802f802f805f0, 0x051004b804b801a8, 0x0660022002200440, 0x01c800b800b80170
+    .quad 0x02b8062006200498, 0x07900538053802a8, 0x041003f003f007e0, 0x023801e801e803d0
+    .quad 0x0560032003200640, 0x073802e802e805d0, 0x015800c800c80190, 0x04a8039803980730
+    .quad 0x0500030003000600, 0x04c00408040800c8, 0x06880278027804f0, 0x03f806e006e00518
+    .quad 0x0330011001100220, 0x03f00150015002a0, 0x05580480048001d8, 0x0418044004400058
+    .quad 0x0650023002300460, 0x0148077007700638, 0x069805c005c00358, 0x01e000a000a00140
+    .quad 0x03c806f006f00538, 0x071002f002f005e0, 0x00e80058005800b0, 0x03b006d806d80568
+    .quad 0x01d80700070006d8, 0x02b0019001900320, 0x027001d001d003a0, 0x00f00050005000a0
+    .quad 0x06d8024802480490, 0x0050003000300060, 0x0360012001200240, 0x072002e002e005c0
+    .quad 0x02e80610061004f8, 0x03700698069805e8, 0x0778056005600218, 0x0530031003100620
+    .quad 0x05400488048801c8, 0x052004a804a80188, 0x01b8072007200698, 0x045803c803c80790
+    .quad 0x01900738073806a8, 0x0218064006400458, 0x02c801b801b80370, 0x05b80368036806d0
+    .quad 0x0460046804680008, 0x032006a806a80588, 0x06900270027004e0, 0x0700054805480248
+    .quad 0x05a00360036006c0, 0x07d002b002b00560, 0x003807a007a00798, 0x0128075007500678
+    .quad 0x0578032803280650, 0x047003d003d007a0, 0x0748057005700238, 0x00c0004000400080
+    .quad 0x06a805d005d00378, 0x044003c003c00780, 0x0378012801280250, 0x03900170017002e0
+    .quad 0x012000e000e001c0, 0x07880530053002b8, 0x063805a005a00398, 0x02880630063004b8
+    .quad 0x0118074007400658, 0x03e006e806e80508, 0x04e003a003a00740, 0x010800f800f801f0
+    .quad 0x06e80258025804b0, 0x06e005e805e80308, 0x0430045804580068, 0x0428045004500078
+    .quad 0x0480038003800700, 0x021001f001f003e0, 0x062005a805a80388, 0x0550033003300660
+    .quad 0x06c0024002400480, 0x0028001800180030, 0x000807b007b007b8, 0x00900070007000e0
+    .quad 0x0518030803080610, 0x02f801a801a80350, 0x07c802b802b80570, 0x068005c805c80348
+    .quad 0x04880430043000b8, 0x02c00608060804c8, 0x013800e800e801d0, 0x05c804f004f00138
+    .quad 0x01c00708070806c8, 0x009807c007c00758, 0x059804c004c00158, 0x0198008800880110
+    .quad 0x05d8034803480690, 0x038006c806c80548, 0x0448047004700038, 0x053804a004a00198
+    .quad 0x05b004d804d80168, 0x011000f000f001e0, 0x04900438043800a8, 0x0100074807480648
+    .quad 0x0248067006700438, 0x07f802a802a80550, 0x03c0014001400280, 0x03d006f806f80528
+    .quad 0x0478046004600018, 0x07c00508050802c8, 0x0400044804480048, 0x00b80068006800d0
+    .quad 0x06d005f805f80328, 0x01880730073006b8, 0x0630021002100420, 0x05c0034003400680
+    .quad 0x0618020802080410, 0x058004c804c80148, 0x03b80168016802d0, 0x00880078007800f0
+    .quad 0x06580580058003d8, 0x07e002a002a00540, 0x06b005d805d80368, 0x01d000b000b00160
+    .quad 0x0318031806300528, 0x03e003e007c00420, 0x03b803b8077004c8, 0x03d803d807b00468
+    .quad 0x0790079007f80068, 0x0358035806b005e8, 0x0378037806f00588, 0x06280628048802a0
+    .quad 0x0180018003000280, 0x0008000800100018, 0x0338033806700548, 0x0158015802b003e8
+    .quad 0x07f007f0073800c8, 0x06b806b805a80310, 0x0558055802680730, 0x03b003b0076004d0
+    .quad 0x0650065004780228, 0x0410041000f804e8, 0x0648064804480200, 0x03e803e807d00438
+    .quad 0x07d007d0077800a8, 0x02c802c805900758, 0x0238023804700648, 0x0780078007d80058
+    .quad 0x0568056802080760, 0x06a006a005980338, 0x0510051002f807e8, 0x0578057802280750
+    .quad 0x04e004e0011805f8, 0x05200520029807b8, 0x03900390072004b0, 0x0600060004d802d8
+    .quad 0x05b805b803a80610, 0x07e807e8070800e0, 0x0498049801e80570, 0x0130013002600350
+    .quad 0x01b001b0036002d0, 0x01f801f803f00208, 0x07b807b807a80010, 0x0660066004180278
+    .quad 0x01a001a0034002e0, 0x05280528028807a0, 0x07280728068801a0, 0x0788078807c80040
+    .quad 0x0388038807100498, 0x06c006c005580398, 0x0188018803100298, 0x00a800a8015001f8
+    .quad 0x0020002000400060, 0x0638063804a80290, 0x0118011802300328, 0x0618061804e802f0
+    .quad 0x00c000c001800140, 0x04b004b001b80508, 0x0028002800500078, 0x04d004d0017805a8
+    .quad 0x0038003800700048, 0x00900090012001b0, 0x0400040000d804d8, 0x0710071006f801e8
+    .quad 0x0758075806680130, 0x0138013802700348, 0x0590059003f80668, 0x03a803a8075004f8
+    .quad 0x00480048009000d8, 0x0418041800e804f0, 0x0160016002c003a0, 0x00d000d001a00170
+    .quad 0x00d800d801b00168, 0x0370037006e00590, 0x02d002d005a00770, 0x0500050002d807d8
+    .quad 0x02900290052007b0, 0x01d801d803b00268, 0x06b006b005b80308, 0x0598059803e80670
+    .quad 0x01480148029003d8, 0x0718071806e801f0, 0x0178017802f00388, 0x04200420009804b8
+    .quad 0x02980298053007a8, 0x0688068805c80340, 0x0000000000000000, 0x0768076806080160
+    .quad 0x0100010002000300, 0x07e007e0071800f8, 0x0588058803c80640, 0x02d802d805b00768
+    .quad 0x0350035006a005f0, 0x0658065804680230, 0x05f005f0033806c8, 0x01c801c803900258
+    .quad 0x0250025004a006f0, 0x0260026004c006a0, 0x02c002c005800740, 0x0678067804280250
+    .quad 0x0680068005d80358, 0x0778077806280150, 0x0550055002780728, 0x07d807d8076800b0
+    .quad 0x0218021804300628, 0x0268026804d006b8, 0x01980198033002a8, 0x04280428008804a0
+    .quad 0x0228022804500678, 0x07c807c807480080, 0x0010001000200030, 0x03f803f807f00408
+    .quad 0x0280028005000780, 0x01e001e003c00220, 0x04f804f8012805d0, 0x0540054002580718
+    .quad 0x0288028805100798, 0x0518051802e807f0, 0x0200020004000600, 0x0478047800280450
+    .quad 0x0490049001f80568, 0x04e804e8010805e0, 0x01c001c003800240, 0x07a807a807880020
+    .quad 0x05e005e0031806f8, 0x05b005b003b80608, 0x06d006d0057803a8, 0x0108010802100318
+    .quad 0x0080008001000180, 0x07f807f8072800d0, 0x0798079807e80070, 0x0690069005f80368
+    .quad 0x0668066804080260, 0x0060006000c000a0, 0x00980098013001a8, 0x0760076006180178
+    .quad 0x02f802f805f00708, 0x04b804b801a80510, 0x0220022004400660, 0x00b800b8017001c8
+    .quad 0x06200620049802b8, 0x0538053802a80790, 0x03f003f007e00410, 0x01e801e803d00238
+    .quad 0x0320032006400560, 0x02e802e805d00738, 0x00c800c801900158, 0x03980398073004a8
+    .quad 0x0300030006000500, 0x0408040800c804c0, 0x0278027804f00688, 0x06e006e0051803f8
+    .quad 0x0110011002200330, 0x0150015002a003f0, 0x0480048001d80558, 0x0440044000580418
+    .quad 0x0230023004600650, 0x0770077006380148, 0x05c005c003580698, 0x00a000a0014001e0
+    .quad 0x06f006f0053803c8, 0x02f002f005e00710, 0x0058005800b000e8, 0x06d806d8056803b0
+    .quad 0x0700070006d801d8, 0x01900190032002b0, 0x01d001d003a00270, 0x0050005000a000f0
+    .quad 0x02480248049006d8, 0x0030003000600050, 0x0120012002400360, 0x02e002e005c00720
+    .quad 0x0610061004f802e8, 0x0698069805e80370, 0x0560056002180778, 0x0310031006200530
+    .quad 0x0488048801c80540, 0x04a804a801880520, 0x07200720069801b8, 0x03c803c807900458
+    .quad 0x0738073806a80190, 0x0640064004580218, 0x01b801b8037002c8, 0x0368036806d005b8
+    .quad 0x0468046800080460, 0x06a806a805880320, 0x0270027004e00690, 0x0548054802480700
+    .quad 0x0360036006c005a0, 0x02b002b0056007d0, 0x07a007a007980038, 0x0750075006780128
+    .quad 0x0328032806500578, 0x03d003d007a00470, 0x0570057002380748, 0x00400040008000c0
+    .quad 0x05d005d0037806a8, 0x03c003c007800440, 0x0128012802500378, 0x0170017002e00390
+    .quad 0x00e000e001c00120, 0x0530053002b80788, 0x05a005a003980638, 0x0630063004b80288
+    .quad 0x0740074006580118, 0x06e806e8050803e0, 0x03a003a0074004e0, 0x00f800f801f00108
+    .quad 0x0258025804b006e8, 0x05e805e8030806e0, 0x0458045800680430, 0x0450045000780428
+    .quad 0x0380038007000480, 0x01f001f003e00210, 0x05a805a803880620, 0x0330033006600550
+    .quad 0x02400240048006c0, 0x0018001800300028, 0x07b007b007b80008, 0x0070007000e00090
+    .quad 0x0308030806100518, 0x01a801a8035002f8, 0x02b802b8057007c8, 0x05c805c803480680
+    .quad 0x0430043000b80488, 0x0608060804c802c0, 0x00e800e801d00138, 0x04f004f0013805c8
+    .quad 0x0708070806c801c0, 0x07c007c007580098, 0x04c004c001580598, 0x0088008801100198
+    .quad 0x03480348069005d8, 0x06c806c805480380, 0x0470047000380448, 0x04a004a001980538
+    .quad 0x04d804d8016805b0, 0x00f000f001e00110, 0x0438043800a80490, 0x0748074806480100
+    .quad 0x0670067004380248, 0x02a802a8055007f8, 0x01400140028003c0, 0x06f806f8052803d0
+    .quad 0x0460046000180478, 0x0508050802c807c0, 0x0448044800480400, 0x0068006800d000b8
+    .quad 0x05f805f8032806d0, 0x0730073006b80188, 0x0210021004200630, 0x03400340068005c0
+    .quad 0x0208020804100618, 0x04c804c801480580, 0x0168016802d003b8, 0x0078007800f00088
+    .quad 0x0580058003d80658, 0x02a002a0054007e0, 0x05d805d8036806b0, 0x00b000b0016001d0
+    .quad 0x0318063005280318, 0x03e007c0042003e0, 0x03b8077004c803b8, 0x03d807b0046803d8
+    .quad 0x079007f800680790, 0x035806b005e80358, 0x037806f005880378, 0x0628048802a00628
+    .quad 0x0180030002800180, 0x0008001000180008, 0x0338067005480338, 0x015802b003e80158
+    .quad 0x07f0073800c807f0, 0x06b805a8031006b8, 0x0558026807300558, 0x03b0076004d003b0
+    .quad 0x0650047802280650, 0x041000f804e80410, 0x0648044802000648, 0x03e807d0043803e8
+    .quad 0x07d0077800a807d0, 0x02c80590075802c8, 0x0238047006480238, 0x078007d800580780
+    .quad 0x0568020807600568, 0x06a00598033806a0, 0x051002f807e80510, 0x0578022807500578
+    .quad 0x04e0011805f804e0, 0x0520029807b80520, 0x0390072004b00390, 0x060004d802d80600
+    .quad 0x05b803a8061005b8, 0x07e8070800e007e8, 0x049801e805700498, 0x0130026003500130
+    .quad 0x01b0036002d001b0, 0x01f803f0020801f8, 0x07b807a8001007b8, 0x0660041802780660
+    .quad 0x01a0034002e001a0, 0x0528028807a00528, 0x0728068801a00728, 0x078807c800400788
+    .quad 0x0388071004980388, 0x06c00558039806c0, 0x0188031002980188, 0x00a8015001f800a8
+    .quad 0x0020004000600020, 0x063804a802900638, 0x0118023003280118, 0x061804e802f00618
+    .quad 0x00c00180014000c0, 0x04b001b8050804b0, 0x0028005000780028, 0x04d0017805a804d0
+    .quad 0x0038007000480038, 0x0090012001b00090, 0x040000d804d80400, 0x071006f801e80710
+    .quad 0x0758066801300758, 0x0138027003480138, 0x059003f806680590, 0x03a8075004f803a8
+    .quad 0x0048009000d80048, 0x041800e804f00418, 0x016002c003a00160, 0x00d001a0017000d0
+    .quad 0x00d801b0016800d8, 0x037006e005900370, 0x02d005a0077002d0, 0x050002d807d80500
+    .quad 0x0290052007b00290, 0x01d803b0026801d8, 0x06b005b8030806b0, 0x059803e806700598
+    .quad 0x0148029003d80148, 0x071806e801f00718, 0x017802f003880178, 0x0420009804b80420
+    .quad 0x0298053007a80298, 0x068805c803400688, 0x0000000000000000, 0x0768060801600768
+    .quad 0x0100020003000100, 0x07e0071800f807e0, 0x058803c806400588, 0x02d805b0076802d8
+    .quad 0x035006a005f00350, 0x0658046802300658, 0x05f0033806c805f0, 0x01c80390025801c8
+    .quad 0x025004a006f00250, 0x026004c006a00260, 0x02c00580074002c0, 0x0678042802500678
+    .quad 0x068005d803580680, 0x0778062801500778, 0x0550027807280550, 0x07d8076800b007d8
+    .quad 0x0218043006280218, 0x026804d006b80268, 0x0198033002a80198, 0x0428008804a00428
+    .quad 0x0228045006780228, 0x07c80748008007c8, 0x0010002000300010, 0x03f807f0040803f8
+    .quad 0x0280050007800280, 0x01e003c0022001e0, 0x04f8012805d004f8, 0x0540025807180540
+    .quad 0x0288051007980288, 0x051802e807f00518, 0x0200040006000200, 0x0478002804500478
+    .quad 0x049001f805680490, 0x04e8010805e004e8, 0x01c00380024001c0, 0x07a80788002007a8
+    .quad 0x05e0031806f805e0, 0x05b003b8060805b0, 0x06d0057803a806d0, 0x0108021003180108
+    .quad 0x0080010001800080, 0x07f8072800d007f8, 0x079807e800700798, 0x069005f803680690
+    .quad 0x0668040802600668, 0x006000c000a00060, 0x0098013001a80098, 0x0760061801780760
+    .quad 0x02f805f0070802f8, 0x04b801a8051004b8, 0x0220044006600220, 0x00b8017001c800b8
+    .quad 0x0620049802b80620, 0x053802a807900538, 0x03f007e0041003f0, 0x01e803d0023801e8
+    .quad 0x0320064005600320, 0x02e805d0073802e8, 0x00c80190015800c8, 0x0398073004a80398
+    .quad 0x0300060005000300, 0x040800c804c00408, 0x027804f006880278, 0x06e0051803f806e0
+    .quad 0x0110022003300110, 0x015002a003f00150, 0x048001d805580480, 0x0440005804180440
+    .quad 0x0230046006500230, 0x0770063801480770, 0x05c00358069805c0, 0x00a0014001e000a0
+    .quad 0x06f0053803c806f0, 0x02f005e0071002f0, 0x005800b000e80058, 0x06d8056803b006d8
+    .quad 0x070006d801d80700, 0x0190032002b00190, 0x01d003a0027001d0, 0x005000a000f00050
+    .quad 0x0248049006d80248, 0x0030006000500030, 0x0120024003600120, 0x02e005c0072002e0
+    .quad 0x061004f802e80610, 0x069805e803700698, 0x0560021807780560, 0x0310062005300310
+    .quad 0x048801c805400488, 0x04a80188052004a8, 0x0720069801b80720, 0x03c80790045803c8
+    .quad 0x073806a801900738, 0x0640045802180640, 0x01b8037002c801b8, 0x036806d005b80368
+    .quad 0x0468000804600468, 0x06a80588032006a8, 0x027004e006900270, 0x0548024807000548
+    .quad 0x036006c005a00360, 0x02b0056007d002b0, 0x07a00798003807a0, 0x0750067801280750
+    .quad 0x0328065005780328, 0x03d007a0047003d0, 0x0570023807480570, 0x0040008000c00040
+    .quad 0x05d0037806a805d0, 0x03c00780044003c0, 0x0128025003780128, 0x017002e003900170
+    .quad 0x00e001c0012000e0, 0x053002b807880530, 0x05a00398063805a0, 0x063004b802880630
+    .quad 0x0740065801180740, 0x06e8050803e006e8, 0x03a0074004e003a0, 0x00f801f0010800f8
+    .quad 0x025804b006e80258, 0x05e8030806e005e8, 0x0458006804300458, 0x0450007804280450
+    .quad 0x0380070004800380, 0x01f003e0021001f0, 0x05a80388062005a8, 0x0330066005500330
+    .quad 0x0240048006c00240, 0x0018003000280018, 0x07b007b8000807b0, 0x007000e000900070
+    .quad 0x0308061005180308, 0x01a8035002f801a8, 0x02b8057007c802b8, 0x05c80348068005c8
+    .quad 0x043000b804880430, 0x060804c802c00608, 0x00e801d0013800e8, 0x04f0013805c804f0
+    .quad 0x070806c801c00708, 0x07c00758009807c0, 0x04c00158059804c0, 0x0088011001980088
+    .quad 0x0348069005d80348, 0x06c80548038006c8, 0x0470003804480470, 0x04a00198053804a0
+    .quad 0x04d8016805b004d8, 0x00f001e0011000f0, 0x043800a804900438, 0x0748064801000748
+    .quad 0x0670043802480670, 0x02a8055007f802a8, 0x0140028003c00140, 0x06f8052803d006f8
+    .quad 0x0460001804780460, 0x050802c807c00508, 0x0448004804000448, 0x006800d000b80068
+    .quad 0x05f8032806d005f8, 0x073006b801880730, 0x0210042006300210, 0x0340068005c00340
+    .quad 0x0208041006180208, 0x04c80148058004c8, 0x016802d003b80168, 0x007800f000880078
+    .quad 0x058003d806580580, 0x02a0054007e002a0, 0x05d8036806b005d8, 0x00b0016001d000b0
+    .quad 0x0630052803180318, 0x07c0042003e003e0, 0x077004c803b803b8, 0x07b0046803d803d8
+    .quad 0x07f8006807900790, 0x06b005e803580358, 0x06f0058803780378, 0x048802a006280628
+    .quad 0x0300028001800180, 0x0010001800080008, 0x0670054803380338, 0x02b003e801580158
+    .quad 0x073800c807f007f0, 0x05a8031006b806b8, 0x0268073005580558, 0x076004d003b003b0
+    .quad 0x0478022806500650, 0x00f804e804100410, 0x0448020006480648, 0x07d0043803e803e8
+    .quad 0x077800a807d007d0, 0x0590075802c802c8, 0x0470064802380238, 0x07d8005807800780
+    .quad 0x0208076005680568, 0x0598033806a006a0, 0x02f807e805100510, 0x0228075005780578
+    .quad 0x011805f804e004e0, 0x029807b805200520, 0x072004b003900390, 0x04d802d806000600
+    .quad 0x03a8061005b805b8, 0x070800e007e807e8, 0x01e8057004980498, 0x0260035001300130
+    .quad 0x036002d001b001b0, 0x03f0020801f801f8, 0x07a8001007b807b8, 0x0418027806600660
+    .quad 0x034002e001a001a0, 0x028807a005280528, 0x068801a007280728, 0x07c8004007880788
+    .quad 0x0710049803880388, 0x0558039806c006c0, 0x0310029801880188, 0x015001f800a800a8
+    .quad 0x0040006000200020, 0x04a8029006380638, 0x0230032801180118, 0x04e802f006180618
+    .quad 0x0180014000c000c0, 0x01b8050804b004b0, 0x0050007800280028, 0x017805a804d004d0
+    .quad 0x0070004800380038, 0x012001b000900090, 0x00d804d804000400, 0x06f801e807100710
+    .quad 0x0668013007580758, 0x0270034801380138, 0x03f8066805900590, 0x075004f803a803a8
+    .quad 0x009000d800480048, 0x00e804f004180418, 0x02c003a001600160, 0x01a0017000d000d0
+    .quad 0x01b0016800d800d8, 0x06e0059003700370, 0x05a0077002d002d0, 0x02d807d805000500
+    .quad 0x052007b002900290, 0x03b0026801d801d8, 0x05b8030806b006b0, 0x03e8067005980598
+    .quad 0x029003d801480148, 0x06e801f007180718, 0x02f0038801780178, 0x009804b804200420
+    .quad 0x053007a802980298, 0x05c8034006880688, 0x0000000000000000, 0x0608016007680768
+    .quad 0x0200030001000100, 0x071800f807e007e0, 0x03c8064005880588, 0x05b0076802d802d8
+    .quad 0x06a005f003500350, 0x0468023006580658, 0x033806c805f005f0, 0x0390025801c801c8
+    .quad 0x04a006f002500250, 0x04c006a002600260, 0x0580074002c002c0, 0x0428025006780678
+    .quad 0x05d8035806800680, 0x0628015007780778, 0x0278072805500550, 0x076800b007d807d8
+    .quad 0x0430062802180218, 0x04d006b802680268, 0x033002a801980198, 0x008804a004280428
+    .quad 0x0450067802280228, 0x0748008007c807c8, 0x0020003000100010, 0x07f0040803f803f8
+    .quad 0x0500078002800280, 0x03c0022001e001e0, 0x012805d004f804f8, 0x0258071805400540
+    .quad 0x0510079802880288, 0x02e807f005180518, 0x0400060002000200, 0x0028045004780478
+    .quad 0x01f8056804900490, 0x010805e004e804e8, 0x0380024001c001c0, 0x0788002007a807a8
+    .quad 0x031806f805e005e0, 0x03b8060805b005b0, 0x057803a806d006d0, 0x0210031801080108
+    .quad 0x0100018000800080, 0x072800d007f807f8, 0x07e8007007980798, 0x05f8036806900690
+    .quad 0x0408026006680668, 0x00c000a000600060, 0x013001a800980098, 0x0618017807600760
+    .quad 0x05f0070802f802f8, 0x01a8051004b804b8, 0x0440066002200220, 0x017001c800b800b8
+    .quad 0x049802b806200620, 0x02a8079005380538, 0x07e0041003f003f0, 0x03d0023801e801e8
+    .quad 0x0640056003200320, 0x05d0073802e802e8, 0x0190015800c800c8, 0x073004a803980398
+    .quad 0x0600050003000300, 0x00c804c004080408, 0x04f0068802780278, 0x051803f806e006e0
+    .quad 0x0220033001100110, 0x02a003f001500150, 0x01d8055804800480, 0x0058041804400440
+    .quad 0x0460065002300230, 0x0638014807700770, 0x0358069805c005c0, 0x014001e000a000a0
+    .quad 0x053803c806f006f0, 0x05e0071002f002f0, 0x00b000e800580058, 0x056803b006d806d8
+    .quad 0x06d801d807000700, 0x032002b001900190, 0x03a0027001d001d0, 0x00a000f000500050
+    .quad 0x049006d802480248, 0x0060005000300030, 0x0240036001200120, 0x05c0072002e002e0
+    .quad 0x04f802e806100610, 0x05e8037006980698, 0x0218077805600560, 0x0620053003100310
+    .quad 0x01c8054004880488, 0x0188052004a804a8, 0x069801b807200720, 0x0790045803c803c8
+    .quad 0x06a8019007380738, 0x0458021806400640, 0x037002c801b801b8, 0x06d005b803680368
+    .quad 0x0008046004680468, 0x0588032006a806a8, 0x04e0069002700270, 0x0248070005480548
+    .quad 0x06c005a003600360, 0x056007d002b002b0, 0x0798003807a007a0, 0x0678012807500750
+    .quad 0x0650057803280328, 0x07a0047003d003d0, 0x0238074805700570, 0x008000c000400040
+    .quad 0x037806a805d005d0, 0x0780044003c003c0, 0x0250037801280128, 0x02e0039001700170
+    .quad 0x01c0012000e000e0, 0x02b8078805300530, 0x0398063805a005a0, 0x04b8028806300630
+    .quad 0x0658011807400740, 0x050803e006e806e8, 0x074004e003a003a0, 0x01f0010800f800f8
+    .quad 0x04b006e802580258, 0x030806e005e805e8, 0x0068043004580458, 0x0078042804500450
+    .quad 0x0700048003800380, 0x03e0021001f001f0, 0x0388062005a805a8, 0x0660055003300330
+    .quad 0x048006c002400240, 0x0030002800180018, 0x07b8000807b007b0, 0x00e0009000700070
+    .quad 0x0610051803080308, 0x035002f801a801a8, 0x057007c802b802b8, 0x0348068005c805c8
+    .quad 0x00b8048804300430, 0x04c802c006080608, 0x01d0013800e800e8, 0x013805c804f004f0
+    .quad 0x06c801c007080708, 0x0758009807c007c0, 0x0158059804c004c0, 0x0110019800880088
+    .quad 0x069005d803480348, 0x0548038006c806c8, 0x0038044804700470, 0x0198053804a004a0
+    .quad 0x016805b004d804d8, 0x01e0011000f000f0, 0x00a8049004380438, 0x0648010007480748
+    .quad 0x0438024806700670, 0x055007f802a802a8, 0x028003c001400140, 0x052803d006f806f8
+    .quad 0x0018047804600460, 0x02c807c005080508, 0x0048040004480448, 0x00d000b800680068
+    .quad 0x032806d005f805f8, 0x06b8018807300730, 0x0420063002100210, 0x068005c003400340
+    .quad 0x0410061802080208, 0x0148058004c804c8, 0x02d003b801680168, 0x00f0008800780078
+    .quad 0x03d8065805800580, 0x054007e002a002a0, 0x036806b005d805d8, 0x016001d000b000b0
+mayo_aes_sbox8:
+    .byte 0x63, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x77, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x67, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xfe, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xab, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x76, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xca, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x82, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xfa, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x59, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x47, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xad, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xaf, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x9c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xb7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x93, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x26, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x36, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xcc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x34, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x71, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x23, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x96, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xeb, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x27, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x75, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x83, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x1b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x52, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x29, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x53, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xed, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x6a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xcb, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xbe, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x4a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x58, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xcf, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xd0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xef, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xaa, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfb, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x43, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x85, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x45, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x51, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x92, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xbc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xda, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xcd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xec, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x5f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x97, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xc4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x19, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x73, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x22, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x88, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x46, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xee, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xde, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdb, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x49, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xc2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xac, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x91, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x95, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x79, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xe7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x37, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x8d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x6c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x56, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xea, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x65, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xae, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xba, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x78, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x25, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x1c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xe8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x74, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x4b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xbd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x48, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x61, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x35, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x57, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xb9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x86, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xe1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x98, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x69, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xd9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x94, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x9b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xce, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x55, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdf, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x8c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x89, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xbf, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0x41, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x99, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    .byte 0xb0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x54, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xbb, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
