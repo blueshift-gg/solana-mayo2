@@ -1,56 +1,65 @@
-//! `ExpandPK`: derive the full `(P1, P2, P3)` matrices from a compact
-//! public key. P1 and P2 are produced by AES-128-CTR(pk_seed); P3 is
-//! the `P3` block already present in the compact pubkey. The result is
-//! stored in **bit-sliced** layout (see [`crate::gf16`]) — a crate-
-//! specific format, distinct from the spec's packed-nibble wire form,
-//! that lets `verify_with_prepared`'s `m_vec_multiply_bins` use ~5-op
-//! `mul_x` / `mul_x_inv` operators instead of the ~40-op packed form.
+//! `ExpandPK`: derive the bit-sliced expanded public key `P1 ‖ P2 ‖ P3`
+//! from a compact key `pk_seed ‖ P3`.
 //!
-//! For MAYO-2 every m-vec is exactly 32 bytes (4 × u64) in either
-//! layout, so wire size is identical. The conversion is purely
-//! per-cell — 3321 cells × ~200 ops ≈ 600 k ops added to
-//! `prepare_into`, which is fine because that path is already >10M CU
-//! (AES-CTR over 101 KiB dominates).
+//! `P1 ‖ P2` is AES-128-CTR(`pk_seed`, IV = 0) keystream read as packed
+//! m-vecs (`PK_PRF` in `mayo.c`); `P3` is copied out of the compact key.
+//! Every m-vec is then transposed into the bit-sliced layout of
+//! [`crate::gf16`].
+//!
+//! The work is split into **steps** of `EXPAND_STEP_VECS` m-vecs — the
+//! smallest run of m-vecs that is a whole number of AES blocks (one
+//! 32-byte m-vec for MAYO-2, two 40-byte m-vecs for MAYO-1, eight 54-byte
+//! m-vecs for MAYO-3, whose last step is short). Steps are
+//! independent (CTR mode seeks), so an on-chain registration can expand a
+//! key across as many instructions as its compute budget requires and
+//! resume from any step.
 
-use crate::aes::{aes128_ctr_zero_iv, aes128_key_schedule};
-use crate::gf16::packed_to_bitslice;
-use crate::params::{
-    EPK_BYTES, M_VEC_LIMBS, MAYO2_PUBKEY_LEN, P1_BYTES, P1_VECS, P2_BYTES, P2_VECS, P3_BYTES,
-    P3_VECS, PK_SEED_BYTES,
-};
+use crate::aes::{Aes128RoundKeys, aes128_ctr};
+use crate::gf16::to_bitsliced;
+use crate::verify::unpack_in_place;
 
-/// Expand `cpk` → bit-sliced EPK byte image (P1 ‖ P2 ‖ P3, total
-/// `EPK_BYTES = 106 272`). Each m-vec is 4 u64 bit-planes (32 B); the
-/// EPK is a tightly-packed array of `P1_VECS + P2_VECS + P3_VECS` such
-/// m-vecs.
-///
-/// Implementation: run AES-CTR into a scratch region (the EPK's own
-/// space, then bit-slice in place — the conversion is per-32-byte
-/// chunk and reads-then-writes the same 32 bytes, so in-place is safe
-/// without a second buffer). P3 from `cpk` is bit-sliced and appended.
-pub fn expand_pk(cpk: &[u8; MAYO2_PUBKEY_LEN], epk: &mut [u8; EPK_BYTES]) {
-    // 1. P1 ‖ P2 ← AES-128-CTR(pk_seed, IV=0), straight into the EPK's
-    //    P1+P2 region. The output is packed-nibble bytes.
-    let mut pk_seed = [0u8; PK_SEED_BYTES];
-    pk_seed.copy_from_slice(&cpk[..PK_SEED_BYTES]);
-    let rk = aes128_key_schedule(&pk_seed);
-    aes128_ctr_zero_iv(&rk, &mut epk[..P1_BYTES + P2_BYTES]);
+/// Bit-slice the packed `P3` bytes of a compact key (`m_bytes` per m-vec)
+/// into `out`.
+pub fn expand_p3<const L: usize>(p3_packed: &[u8], m_bytes: usize, out: &mut [[u64; L]]) {
+    debug_assert_eq!(p3_packed.len(), out.len() * m_bytes);
+    for (i, v) in out.iter_mut().enumerate() {
+        let mut bytes = [0u8; 64];
+        bytes[..m_bytes].copy_from_slice(&p3_packed[i * m_bytes..(i + 1) * m_bytes]);
+        let mut packed = [0u64; L];
+        for (l, limb) in packed.iter_mut().enumerate() {
+            *limb = u64::from_le_bytes(bytes[8 * l..8 * l + 8].try_into().unwrap());
+        }
+        *v = to_bitsliced(&packed);
+    }
+}
 
-    // 2. P3: copy from cpk (packed) into the EPK's P3 region.
-    epk[P1_BYTES + P2_BYTES..].copy_from_slice(&cpk[PK_SEED_BYTES..]);
-    debug_assert_eq!(EPK_BYTES, P1_BYTES + P2_BYTES + P3_BYTES);
-
-    // 3. Bit-slice the whole EPK in place, m-vec by m-vec.
-    let total_vecs = P1_VECS + P2_VECS + P3_VECS;
-    debug_assert_eq!(total_vecs * M_VEC_LIMBS * 8, EPK_BYTES);
-    // SAFETY: `epk` is 8-byte aligned (caller guarantees via
-    // `Mayo2PreparedPubkey`'s `#[repr(C, align(8))]`) and exactly
-    // `EPK_BYTES = total_vecs * 32` long. Reinterpret as a flat
-    // `[[u64; 4]]` slice for the per-cell transpose.
-    let cells = unsafe {
-        core::slice::from_raw_parts_mut(epk.as_mut_ptr() as *mut [u64; M_VEC_LIMBS], total_vecs)
-    };
-    for cell in cells.iter_mut() {
-        *cell = packed_to_bitslice(cell);
+/// Expand m-vecs `first_vec .. first_vec + out.len()` of `P1 ‖ P2` into
+/// `out`. `first_vec · m_bytes` must be a whole number of AES blocks (true
+/// at every step boundary); `out` may end mid-block (MAYO-3's last step).
+pub fn expand_p12<const L: usize>(
+    rk: &Aes128RoundKeys,
+    first_vec: usize,
+    m_bytes: usize,
+    out: &mut [[u64; L]],
+) {
+    let n = out.len();
+    let byte_off = first_vec * m_bytes;
+    debug_assert!(byte_off.is_multiple_of(16));
+    // SAFETY: `[[u64; L]]` is `8·L·n` contiguous bytes.
+    let bytes = unsafe { core::slice::from_raw_parts_mut(out.as_mut_ptr() as *mut u8, n * 8 * L) };
+    // Keystream (packed m-vecs) into the front of the slots; a trailing
+    // partial block goes through a one-block temp.
+    let ks = n * m_bytes;
+    let whole = ks / 16 * 16;
+    let first_block = (byte_off / 16) as u32;
+    aes128_ctr(rk, &[0u8; 16], first_block, &mut bytes[..whole]);
+    if ks > whole {
+        let mut tail = [0u8; 16];
+        aes128_ctr(rk, &[0u8; 16], first_block + (whole / 16) as u32, &mut tail);
+        bytes[whole..ks].copy_from_slice(&tail[..ks - whole]);
+    }
+    unpack_in_place::<L>(bytes, m_bytes, n);
+    for v in out.iter_mut() {
+        *v = to_bitsliced(v);
     }
 }

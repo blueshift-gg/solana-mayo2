@@ -1,288 +1,463 @@
-// Indexed loops here mirror the per-nibble unpack — `.iter().enumerate()`
-// reads worse against the bit-slice transpose description.
+// Indexed loops mirror the per-limb / per-plane bit layout description.
 #![allow(clippy::needless_range_loop)]
 
-//! GF(16) = F_2[x] / (x^4 + x + 1) arithmetic for MAYO, **bit-sliced**.
+//! GF(16) = F_2[x] / (x⁴ + x + 1) arithmetic for MAYO, **bit-sliced**.
 //!
-//! Each `m`-vector (m = 64 nibbles) is stored as **4 u64 bit-planes**:
-//! `b[0]` holds the low bit of every nibble, `b[1]` holds bit 1, etc.
-//! Same 32 B per m-vec as the packed-nibble layout the C reference
-//! uses (`[u64; 4]` either way), different interpretation — so XOR
-//! addition is bit-for-bit identical (`m_vec_add`), but **scalar
-//! multiplication and the `mul_x` / `mul_x_inv` operators collapse to a
-//! few register-level XOR-and-rename ops** instead of the ~40-op
-//! per-call dance the packed `(t = v & MSB)` trick requires.
+//! An m-vec holds `m` field elements in `L = ⌈m/16⌉` u64 limbs. The C
+//! reference packs them as nibbles (16 per limb, low nibble first). This
+//! crate stores the expanded public key and every verify intermediate in a
+//! **bit-sliced** layout instead:
 //!
-//! Specifically, with `b = (b0, b1, b2, b3)` a bit-sliced m-vec:
-//! - `m_vec_mul_add_x`     (multiply by `x`     and XOR into acc):
-//!   `acc[0] ^= b3; acc[1] ^= b0 ^ b3; acc[2] ^= b1; acc[3] ^= b2`.
-//! - `m_vec_mul_add_x_inv` (multiply by `x⁻¹` and XOR into acc):
-//!   `acc[0] ^= b0 ^ b1; acc[1] ^= b2; acc[2] ^= b3; acc[3] ^= b0`.
+//! - limbs `0..4` are four full 64-bit **planes** for coefficients `0..64`:
+//!   bit `i` of limb `b` is bit `b` of coefficient `i`;
+//! - limbs `4..L` are **lane limbs**, 16 coefficients each: lane limb `q`
+//!   holds coefficients `64 + 16q ..` as four 16-bit **lanes**, bit
+//!   `16·b + i` being bit `b` of coefficient `64 + 16q + i`. MAYO-1 (m = 80)
+//!   has one full lane limb; MAYO-3 (m = 108) has three, the last using lane
+//!   bits `0..12` (the rest stay zero).
 //!
-//! Derivation: write `b = b0 + b1·x + b2·x² + b3·x³` per nibble. Then
-//! `b·x mod (x⁴+x+1) = b3·(x+1) + b0·x + b1·x² + b2·x³`, i.e. the
-//! result's bit `k` is the XOR of input bits whose new exponent (after
-//! reduction) is `k`. Same exercise for `x⁻¹ = x³ + 1`. Because each
-//! result-bit's contribution is the same across all 64 nibbles of the
-//! m-vec, the per-nibble equation lifts unchanged to a u64-wide
-//! bit-plane equation.
+//! The layout is a fixed bit permutation of the packed form, so addition is
+//! still a per-limb XOR. Its payoff is multiplication by `x` / `x⁻¹`, the
+//! only two scalings [`multiply_bins`] needs: on the planes they are pure
+//! renames plus one XOR, and on the lane limb a lane rotation plus one XOR.
 //!
-//! **Wire-format implication**: `Mayo2PreparedPubkey` stores `P1`, `P2`,
-//! `P3` in bit-sliced layout. The compact wire pubkey is unchanged
-//! (the spec's `pk_seed ‖ P3` packed form); `expand_pk` does the
-//! packed→bit-slice transpose once per registration.
+//! With `b = b₀ + b₁x + b₂x² + b₃x³` per coefficient:
+//! - `x·b    = b₃ + (b₀+b₃)x + b₁x² + b₂x³`
+//! - `x⁻¹·b  = (b₀+b₁) + b₂x + b₃x² + b₀x³`   (`x⁻¹ = x³ + 1`)
+//!
+//! `formal_verification/Mayo/BitSlice.lean` proves both formulas and the
+//! lane variants; `Mayo/MultiplyBins.lean` that [`multiply_bins`] (and the
+//! chain-accumulator form `verify::sps_slot` uses) computes `Σ v·bins[v]`;
+//! `Mayo/Reduction.lean` that [`mul_z_mod_f`] multiplies by `z` mod `f`.
 
-/// `acc ^= in` over bit-sliced m-vecs (addition in F_16^m). XOR is
-/// format-agnostic — both `[u64; 4]` packed and bit-sliced m-vecs
-/// add the same way, since GF(16) addition is per-bit XOR and a
-/// bit-plane just groups bits across nibbles instead of within them.
+/// `a · b` in GF(16) on 4-bit values (carry-less multiply, reduce by
+/// `x⁴ + x + 1`). Scalar helper for the non-hot paths (reduction taps).
 #[inline(always)]
-pub fn m_vec_add<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
-    for i in 0..L {
-        acc[i] ^= input[i];
-    }
-}
-
-/// Bit-sliced `acc ^= in · x` (multiply by the F_16 generator `x` and
-/// accumulate). For `L = 4` (the MAYO-2 m-vec shape) this is just 5
-/// register-level XOR/move ops on the 4 input bit-planes — vs ~40
-/// ops the packed-nibble form needs (per-byte `MSB & v`, then
-/// `(v ^ t) << 1 ^ (t >> 3) · 3` per limb).
-///
-/// `L` stays const-generic so callers using other m sizes still work,
-/// but every call site in this crate uses `L = 4`.
-#[inline(always)]
-pub fn m_vec_mul_add_x<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
-    // Only the L=4 path is exercised; assert it so a const-eval mismatch
-    // doesn't silently compile to nonsense.
-    debug_assert_eq!(L, 4);
-    // Bit-plane k of `b·x mod (x⁴+x+1)`:
-    //   r0 = b3
-    //   r1 = b0 ^ b3
-    //   r2 = b1
-    //   r3 = b2
-    acc[0] ^= input[3];
-    acc[1] ^= input[0] ^ input[3];
-    acc[2] ^= input[1];
-    acc[3] ^= input[2];
-}
-
-/// Bit-sliced `acc ^= in · x⁻¹` (multiply by `x⁻¹ = x³ + 1` and
-/// accumulate). Same ~5-op shape as `m_vec_mul_add_x`, derived the
-/// same way: `b · (x³ + 1) = b₀ + b₁·x³ + b₂·x⁴ + b₃·x⁵
-///                          + b₀·x³ + b₁·x⁴ + b₂·x⁵ + b₃·x⁶`,
-/// which reduces (via `x⁴ = x+1`, `x⁵ = x²+x`, `x⁶ = x³+x²`) to
-/// `(b₀ + b₁) + b₂·x + b₃·x² + b₀·x³`.
-#[inline(always)]
-pub fn m_vec_mul_add_x_inv<const L: usize>(input: &[u64; L], acc: &mut [u64; L]) {
-    debug_assert_eq!(L, 4);
-    acc[0] ^= input[0] ^ input[1];
-    acc[1] ^= input[2];
-    acc[2] ^= input[3];
-    acc[3] ^= input[0];
-}
-
-/// Distribute a 16-bin accumulator into a single m-vec, **overwriting**
-/// `out = Σ_{s=0..16} s · bins[s]` in F_16^m. Same Horner-on-bins
-/// schedule as the C reference; with bit-sliced `mul_add_x` /
-/// `mul_add_x_inv` each step is just ~13 ops (4 reads + 1 XOR + 4
-/// read-modify-write) vs ~40 in the packed form, so the whole 14-step
-/// schedule drops from ~560 ops to ~180 ops per call.
-#[inline]
-pub fn m_vec_multiply_bins<const L: usize>(bins: &mut [[u64; L]; 16], out: &mut [u64; L]) {
-    let bins_ptr = bins.as_mut_ptr();
-    macro_rules! mux {
-        ($src:literal, $dst:literal) => {{
-            unsafe {
-                let lo: &[u64; L] = &*bins_ptr.add($src);
-                let hi: &mut [u64; L] = &mut *bins_ptr.add($dst);
-                m_vec_mul_add_x::<L>(lo, hi);
-            }
-        }};
-    }
-    macro_rules! muxi {
-        ($src:literal, $dst:literal) => {{
-            unsafe {
-                let lo: &[u64; L] = &*bins_ptr.add($src);
-                let hi: &mut [u64; L] = &mut *bins_ptr.add($dst);
-                m_vec_mul_add_x_inv::<L>(lo, hi);
-            }
-        }};
-    }
-    muxi!(5, 10);
-    mux!(11, 12);
-    muxi!(10, 7);
-    mux!(12, 6);
-    muxi!(7, 14);
-    mux!(6, 3);
-    muxi!(14, 15);
-    mux!(3, 8);
-    muxi!(15, 13);
-    mux!(8, 4);
-    muxi!(13, 9);
-    mux!(4, 2);
-    muxi!(9, 1);
-    mux!(2, 1);
-    *out = bins[1];
-}
-
-/// Convert one m-vec from **packed-nibble** layout (16 nibbles per u64,
-/// 4 u64s per m-vec) to **bit-sliced** layout (4 u64 bit-planes).
-///
-/// Naive implementation — 4 × 16 = 64 nibble extracts per m-vec. Only
-/// called from `expand_pk` (the >10M-CU mode-2 registration path), so
-/// the per-cell cost (~200 ops) doesn't matter against the AES-CTR's
-/// ~12M-CU baseline. For 3321 cells the conversion adds ~600 k ops
-/// (~300 k CU) to `prepare_into`, well under its current floor.
-///
-/// Inverse of [`bitslice_to_packed`].
-#[inline]
-pub fn packed_to_bitslice(packed: &[u64; 4]) -> [u64; 4] {
-    let mut bs = [0u64; 4];
-    for u in 0..4 {
-        let mut p = packed[u];
-        for i in 0..16 {
-            let nibble = (p & 0xF) as u32;
-            let pos = 16 * u + i;
-            bs[0] |= ((nibble & 1) as u64) << pos;
-            bs[1] |= (((nibble >> 1) & 1) as u64) << pos;
-            bs[2] |= (((nibble >> 2) & 1) as u64) << pos;
-            bs[3] |= (((nibble >> 3) & 1) as u64) << pos;
-            p >>= 4;
-        }
-    }
-    bs
-}
-
-/// Inverse of [`packed_to_bitslice`] — used by `compute_rhs` to recover
-/// a packed view of the 16 SPS m-vecs (the Horner-in-z evaluation
-/// needs byte-level nibble access, which is awkward in bit-sliced
-/// form). 16 m-vecs × ~200 ops ≈ 3 k ops, negligible vs ~530 k verify.
-#[inline]
-pub fn bitslice_to_packed(bs: &[u64; 4]) -> [u64; 4] {
-    let mut packed = [0u64; 4];
-    for u in 0..4 {
-        for i in 0..16 {
-            let pos = 16 * u + i;
-            let b0 = (bs[0] >> pos) & 1;
-            let b1 = (bs[1] >> pos) & 1;
-            let b2 = (bs[2] >> pos) & 1;
-            let b3 = (bs[3] >> pos) & 1;
-            let nibble = b0 | (b1 << 1) | (b2 << 2) | (b3 << 3);
-            packed[u] |= nibble << (4 * i);
-        }
-    }
-    packed
-}
-
-/// Multiply a single GF(16) nibble pair (`a · b mod x^4+x+1`). Used
-/// only by `compute_rhs` (the f-tail polynomial reduction over a
-/// byte-addressed scratch), so still in the packed-nibble form.
-#[inline]
-pub fn mul_f(a: u8, b: u8) -> u8 {
-    let a = a as u16;
-    let b = b as u16;
+pub const fn mul(a: u8, b: u8) -> u8 {
     let mut p = (a & 1) * b;
     p ^= (a & 2) * b;
     p ^= (a & 4) * b;
     p ^= (a & 8) * b;
-    let top_p = p & 0xF0;
-    ((p ^ (top_p >> 4) ^ (top_p >> 3)) & 0x0F) as u8
+    // Reduce bits 4..6: x⁴ = x + 1.
+    let top = p & 0xf0;
+    (p ^ (top >> 4) ^ (top >> 3)) & 0x0f
+}
+
+/// `acc ^= x · src` on bit-sliced m-vecs. The reference form of the
+/// scalings the `multiply_bins` chains and [`mul_x`] use; kept for the
+/// cross-checks against the packed C formulas.
+#[cfg(test)]
+#[inline(always)]
+pub fn xor_mul_x<const L: usize>(acc: &mut [u64; L], src: &[u64; L]) {
+    acc[0] ^= src[3];
+    acc[1] ^= src[0] ^ src[3];
+    acc[2] ^= src[1];
+    acc[3] ^= src[2];
+    for q in 4..L {
+        acc[q] ^= lane_mul_x([src[q]])[0];
+    }
+}
+
+/// `acc ^= x⁻¹ · src` on bit-sliced m-vecs (see [`xor_mul_x`]).
+#[cfg(test)]
+#[inline(always)]
+pub fn xor_mul_x_inv<const L: usize>(acc: &mut [u64; L], src: &[u64; L]) {
+    acc[0] ^= src[0] ^ src[1];
+    acc[1] ^= src[2];
+    acc[2] ^= src[3];
+    acc[3] ^= src[0];
+    for q in 4..L {
+        acc[q] ^= lane_mul_x_inv([src[q]])[0];
+    }
+}
+
+/// `out = Σ_{v=0..16} v · bins[v]` over F_16^m.
+///
+/// The 14-step schedule from the C reference (`m_vec_multiply_bins`):
+/// each step folds one bin into another scaled by `x` or `x⁻¹`, so the
+/// whole distribution costs 14 cheap scalings instead of 15 general
+/// multiplications. Written as straight-line code over per-bin locals so
+/// every intermediate lives in registers across its two-step live range
+/// (each step's destination is the next step's source).
+///
+/// The four planes and (for `L = 5`) the lane limb never interact, so
+/// they run as two separate passes: two live bins of 4 limbs fit SBF's
+/// registers, two live bins of 5 do not (they spill on every step).
+#[inline]
+pub fn multiply_bins<const L: usize>(bins: &[[u64; L]; 16], out: &mut [u64; L]) {
+    let [o0, o1, o2, o3] = schedule::<4, _, _>(
+        |v| {
+            let b = &bins[v];
+            [b[0], b[1], b[2], b[3]]
+        },
+        plane_mul_x,
+        plane_mul_x_inv,
+    );
+    out[0] = o0;
+    out[1] = o1;
+    out[2] = o2;
+    out[3] = o3;
+    for q in 4..L {
+        out[q] = lane_pass(bins.as_ptr() as *const u64, L, q);
+    }
+}
+
+/// The lane-limb pass of [`multiply_bins`], kept out of line: inlined, the
+/// scheduler interleaves its loads with the plane pass and spills.
+#[inline(never)]
+fn lane_pass(bins: *const u64, stride: usize, limb: usize) -> u64 {
+    // SAFETY: called with a `[[u64; stride]; 16]`; limb `limb` of bin v is
+    // at `stride·v + limb`.
+    let [o] = schedule::<1, _, _>(
+        |v| [unsafe { *bins.add(stride * v + limb) }],
+        lane_mul_x,
+        lane_mul_x_inv,
+    );
+    o
+}
+
+/// `x · v` on a whole bit-sliced m-vec (planes and, for `L = 5`, lanes).
+#[inline(always)]
+pub fn mul_x<const L: usize>(v: &mut [u64; L]) {
+    let [a, b, c, d] = plane_mul_x([v[0], v[1], v[2], v[3]]);
+    (v[0], v[1], v[2], v[3]) = (a, b, c, d);
+    for q in 4..L {
+        v[q] = lane_mul_x([v[q]])[0];
+    }
+}
+
+/// `x⁻¹ · v` on a whole bit-sliced m-vec.
+#[inline(always)]
+pub fn mul_x_inv<const L: usize>(v: &mut [u64; L]) {
+    let [a, b, c, d] = plane_mul_x_inv([v[0], v[1], v[2], v[3]]);
+    (v[0], v[1], v[2], v[3]) = (a, b, c, d);
+    for q in 4..L {
+        v[q] = lane_mul_x_inv([v[q]])[0];
+    }
+}
+
+/// The `x⁻¹` chain of the 14-step schedule, as bin indices: running
+/// value `a ← x⁻¹·a + bins[v]` over these `v` ends in bin 1.
+pub const CHAIN_X_INV: [usize; 8] = [5, 10, 7, 14, 15, 13, 9, 1];
+/// The `x` chain: `b ← x·b + bins[v]`; the result is `a + x·b`.
+pub const CHAIN_X: [usize; 7] = [11, 12, 6, 3, 8, 4, 2];
+
+/// `x · src` on the four planes.
+#[inline(always)]
+fn plane_mul_x(s: [u64; 4]) -> [u64; 4] {
+    [s[3], s[0] ^ s[3], s[1], s[2]]
+}
+
+/// `x⁻¹ · src` on the four planes.
+#[inline(always)]
+fn plane_mul_x_inv(s: [u64; 4]) -> [u64; 4] {
+    [s[0] ^ s[1], s[2], s[3], s[0]]
+}
+
+/// `x · src` on a lane limb (four 16-bit lanes = planes).
+#[inline(always)]
+fn lane_mul_x(s: [u64; 1]) -> [u64; 1] {
+    let h = s[0];
+    let t = h >> 48;
+    [(h << 16) ^ t ^ (t << 16)]
+}
+
+/// `x⁻¹ · src` on a lane limb.
+#[inline(always)]
+fn lane_mul_x_inv(s: [u64; 1]) -> [u64; 1] {
+    let h = s[0];
+    [(h >> 16) ^ (h << 48) ^ (h & 0xFFFF)]
+}
+
+/// The 14-step `Σ v·bins[v]` schedule over a `W`-limb slice of each bin.
+///
+/// The C reference interleaves two independent chains — the `x⁻¹` chain
+/// 5→10→7→14→15→13→9→1 and the `x` chain 11→12→6→3→8→4→2→1, which only
+/// meet in bin 1 — so two running values are live at once and SBF spills.
+/// Running each chain to completion keeps one running value live; the
+/// first chain's result is parked in a local the compiler can spill once.
+#[inline(always)]
+fn schedule<const W: usize, F: Fn(usize) -> [u64; W], G: Fn([u64; W]) -> [u64; W]>(
+    ld: F,
+    mx: G,
+    mxi: impl Fn([u64; W]) -> [u64; W],
+) -> [u64; W] {
+    #[inline(always)]
+    fn x<const W: usize>(mut a: [u64; W], b: [u64; W]) -> [u64; W] {
+        for i in 0..W {
+            a[i] ^= b[i];
+        }
+        a
+    }
+    // x⁻¹ chain.
+    let mut a = ld(CHAIN_X_INV[0]);
+    for v in [10, 7, 14, 15, 13, 9, 1] {
+        a = x(ld(v), mxi(a));
+    }
+    // x chain, folded into bin 1's running value at the end.
+    let mut b = ld(CHAIN_X[0]);
+    for v in [12, 6, 3, 8, 4, 2] {
+        b = x(ld(v), mx(b));
+    }
+    x(a, mx(b))
+}
+
+/// Gather bit `B` of each of the 16 nibbles of `p` into a 16-bit value
+/// (nibble `i` → bit `i`). Four-stage SWAR compress.
+#[inline(always)]
+const fn compress<const B: u32>(p: u64) -> u64 {
+    let mut x = (p >> B) & 0x1111_1111_1111_1111;
+    x = (x | (x >> 3)) & 0x0303_0303_0303_0303;
+    x = (x | (x >> 6)) & 0x000F_000F_000F_000F;
+    x = (x | (x >> 12)) & 0x0000_00FF_0000_00FF;
+    (x | (x >> 24)) & 0xFFFF
+}
+
+/// Inverse of [`compress`]: spread a 16-bit value back to nibble bit `0`.
+#[inline(always)]
+const fn spread(x: u64) -> u64 {
+    let mut x = x & 0xFFFF;
+    x = (x | (x << 24)) & 0x0000_00FF_0000_00FF;
+    x = (x | (x << 12)) & 0x000F_000F_000F_000F;
+    x = (x | (x << 6)) & 0x0303_0303_0303_0303;
+    (x | (x << 3)) & 0x1111_1111_1111_1111
+}
+
+/// Packed-nibble m-vec → bit-sliced m-vec (see the module docs).
+#[inline]
+pub fn to_bitsliced<const L: usize>(packed: &[u64; L]) -> [u64; L] {
+    let mut bs = [0u64; L];
+    for u in 0..4 {
+        let p = packed[u];
+        let sh = 16 * u;
+        bs[0] |= compress::<0>(p) << sh;
+        bs[1] |= compress::<1>(p) << sh;
+        bs[2] |= compress::<2>(p) << sh;
+        bs[3] |= compress::<3>(p) << sh;
+    }
+    for q in 4..L {
+        let p = packed[q];
+        bs[q] = compress::<0>(p)
+            | (compress::<1>(p) << 16)
+            | (compress::<2>(p) << 32)
+            | (compress::<3>(p) << 48);
+    }
+    bs
+}
+
+/// Bit-sliced m-vec → packed-nibble m-vec. Inverse of [`to_bitsliced`].
+/// Only the test hook ([`crate::Mayo1Signature::__public_map`]) uses it.
+pub fn to_packed<const L: usize>(bs: &[u64; L]) -> [u64; L] {
+    let mut packed = [0u64; L];
+    for u in 0..4 {
+        let sh = 16 * u;
+        packed[u] = spread(bs[0] >> sh)
+            | (spread(bs[1] >> sh) << 1)
+            | (spread(bs[2] >> sh) << 2)
+            | (spread(bs[3] >> sh) << 3);
+    }
+    for q in 4..L {
+        let h = bs[q];
+        packed[q] =
+            spread(h) | (spread(h >> 16) << 1) | (spread(h >> 32) << 2) | (spread(h >> 48) << 3);
+    }
+    packed
+}
+
+/// Multiply a bit-sliced m-vec of `m` coefficients by `z` modulo
+/// `f(z) = z^m + Σ f_tail[i]·z^i`: shift every coefficient up one slot and
+/// fold the coefficient that falls off the top back in through the four
+/// tail taps.
+#[inline(always)]
+pub fn mul_z_mod_f<const L: usize>(v: &mut [u64; L], m: usize, f_tail: &[u8; 4]) {
+    const LANE_BIT0: u64 = 0x0001_0001_0001_0001;
+    let top: u8;
+    if L == 4 {
+        top = ((v[0] >> 63) | ((v[1] >> 62) & 2) | ((v[2] >> 61) & 4) | ((v[3] >> 60) & 8)) as u8;
+    } else {
+        // Coefficient m−1 is lane bit `p` of the last lane limb.
+        let p = (m - 1 - 64) % 16;
+        let h = v[L - 1];
+        top = (((h >> p) & 1)
+            | ((h >> (p + 15)) & 2)
+            | ((h >> (p + 30)) & 4)
+            | ((h >> (p + 45)) & 8)) as u8;
+        // Lane limbs, top down: shift each lane up one bit, carrying lane
+        // bit 15 of the limb below (or plane bit 63) into lane bit 0, and
+        // drop the slot past coefficient m−1 (it is `top`, reduced below).
+        let mut q = L - 1;
+        while q >= 4 {
+            let below = if q == 4 {
+                (v[0] >> 63) | ((v[1] >> 63) << 16) | ((v[2] >> 63) << 32) | ((v[3] >> 63) << 48)
+            } else {
+                (v[q - 1] >> 15) & LANE_BIT0
+            };
+            v[q] = ((v[q] << 1) & !LANE_BIT0) | below;
+            q -= 1;
+        }
+        if p < 15 {
+            v[L - 1] &= LANE_BIT0 * ((1u64 << (p + 1)) - 1);
+        }
+    }
+    v[0] <<= 1;
+    v[1] <<= 1;
+    v[2] <<= 1;
+    v[3] <<= 1;
+    // Reduction taps land on coefficients 0..4 (always in the planes).
+    let mut jj = 0;
+    while jj < 4 {
+        let q = mul(top, f_tail[jj]) as u64;
+        v[0] ^= (q & 1) << jj;
+        v[1] ^= ((q >> 1) & 1) << jj;
+        v[2] ^= ((q >> 2) & 1) << jj;
+        v[3] ^= ((q >> 3) & 1) << jj;
+        jj += 1;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Round-trip: packed → bit-slice → packed should be the identity.
-    #[test]
-    fn bitslice_round_trip() {
-        let cases = [
-            [0u64; 4],
-            [u64::MAX; 4],
-            [0x0123_4567_89AB_CDEF, 0xFEDC_BA98_7654_3210, 1, 2],
-            [0xDEAD_BEEF_CAFE_BABE, 0x1234_5678_9ABC_DEF0, 0, !0],
-        ];
-        for c in cases {
-            let bs = packed_to_bitslice(&c);
-            let back = bitslice_to_packed(&bs);
-            assert_eq!(c, back, "round-trip failed for {c:#x?}");
+    /// Packed (C reference) `acc ^= a · in` for one m-vec of L limbs.
+    fn packed_mul_add<const L: usize>(acc: &mut [u64; L], a: u8, input: &[u64; L]) {
+        for u in 0..L {
+            for i in 0..16 {
+                let c = ((input[u] >> (4 * i)) & 0xf) as u8;
+                acc[u] ^= (mul(a, c) as u64) << (4 * i);
+            }
         }
     }
 
-    /// Cross-check the bit-sliced `mul_x` against the packed reference
-    /// (`m_vec_mul_add_x` in the C ref): for every input m-vec, the
-    /// bit-sliced output should match the packed output once converted
-    /// back to packed form.
-    #[test]
-    fn mul_x_matches_packed_reference() {
-        // Packed mul_x ref (same body as the pre-bit-slice version).
-        fn packed_mul_x(input: [u64; 4]) -> [u64; 4] {
-            let mask = 0x8888_8888_8888_8888u64;
-            let mut out = [0u64; 4];
-            for i in 0..4 {
-                let v = input[i];
-                let t = v & mask;
-                out[i] = ((v ^ t) << 1) ^ (t >> 3).wrapping_mul(3);
-            }
-            out
+    fn rand_vec<const L: usize>(seed: &mut u64) -> [u64; L] {
+        let mut out = [0u64; L];
+        for x in out.iter_mut() {
+            *seed ^= *seed << 13;
+            *seed ^= *seed >> 7;
+            *seed ^= *seed << 17;
+            *x = *seed;
         }
-        let cases = [
-            [0u64; 4],
-            [0xFFFF_FFFF_FFFF_FFFF; 4],
-            [
-                0x0123_4567_89AB_CDEF,
-                0xFEDC_BA98_7654_3210,
-                0x1111_1111,
-                0x8888_8888,
-            ],
-            [0xDEAD_BEEF_CAFE_BABE, 0x1234_5678_9ABC_DEF0, 0, !0],
-        ];
-        for c in cases {
-            let expected_packed = packed_mul_x(c);
-            let bs_in = packed_to_bitslice(&c);
-            let mut bs_acc = [0u64; 4];
-            m_vec_mul_add_x::<4>(&bs_in, &mut bs_acc);
-            let got_packed = bitslice_to_packed(&bs_acc);
-            assert_eq!(expected_packed, got_packed, "mul_x mismatch for {c:#x?}");
+        out
+    }
+
+    #[test]
+    fn mul_table_spot_checks() {
+        // x · x³ = x⁴ = x + 1
+        assert_eq!(mul(2, 8), 3);
+        // x⁻¹ = x³ + 1 = 9
+        assert_eq!(mul(2, 9), 1);
+        for a in 0..16 {
+            assert_eq!(mul(a, 1), a);
+            assert_eq!(mul(a, 0), 0);
+            for b in 0..16 {
+                assert_eq!(mul(a, b), mul(b, a));
+            }
         }
     }
 
-    /// Cross-check the bit-sliced `mul_x_inv` against the packed
-    /// reference for every input.
+    fn round_trip<const L: usize>() {
+        let mut seed = 0x1234_5678_9abc_def1u64;
+        for _ in 0..200 {
+            let v = rand_vec::<L>(&mut seed);
+            assert_eq!(to_packed(&to_bitsliced(&v)), v);
+        }
+    }
+
     #[test]
-    fn mul_x_inv_matches_packed_reference() {
-        fn packed_mul_x_inv(input: [u64; 4]) -> [u64; 4] {
-            let mask = 0x1111_1111_1111_1111u64;
-            let mut out = [0u64; 4];
-            for i in 0..4 {
-                let v = input[i];
-                let t = v & mask;
-                out[i] = ((v ^ t) >> 1) ^ t.wrapping_mul(9);
+    fn bitslice_round_trips() {
+        round_trip::<4>();
+        round_trip::<5>();
+        round_trip::<7>();
+    }
+
+    fn scaling_matches_packed<const L: usize>() {
+        let mut seed = 0xdead_beef_0bad_f00du64;
+        for _ in 0..200 {
+            let v = rand_vec::<L>(&mut seed);
+            let bs = to_bitsliced(&v);
+            let mut want = [0u64; L];
+            packed_mul_add(&mut want, 2, &v);
+            let mut got = [0u64; L];
+            xor_mul_x(&mut got, &bs);
+            assert_eq!(to_packed(&got), want, "mul_x L={L}");
+            let mut want = [0u64; L];
+            packed_mul_add(&mut want, 9, &v);
+            let mut got = [0u64; L];
+            xor_mul_x_inv(&mut got, &bs);
+            assert_eq!(to_packed(&got), want, "mul_x_inv L={L}");
+        }
+    }
+
+    #[test]
+    fn scalings_match_packed_reference() {
+        scaling_matches_packed::<4>();
+        scaling_matches_packed::<5>();
+        scaling_matches_packed::<7>();
+    }
+
+    fn bins_match_reference<const L: usize>() {
+        let mut seed = 0x0123_4567_89ab_cdefu64;
+        for _ in 0..50 {
+            let mut packed = [[0u64; L]; 16];
+            let mut bins = [[0u64; L]; 16];
+            for v in 0..16 {
+                packed[v] = rand_vec::<L>(&mut seed);
+                bins[v] = to_bitsliced(&packed[v]);
             }
-            out
+            let mut want = [0u64; L];
+            for v in 0..16 {
+                packed_mul_add(&mut want, v as u8, &packed[v]);
+            }
+            let mut got = [0u64; L];
+            multiply_bins(&bins, &mut got);
+            assert_eq!(to_packed(&got), want, "multiply_bins L={L}");
         }
-        let cases = [
-            [0u64; 4],
-            [0xFFFF_FFFF_FFFF_FFFF; 4],
-            [
-                0x0123_4567_89AB_CDEF,
-                0xFEDC_BA98_7654_3210,
-                0x1111_1111,
-                0x8888_8888,
-            ],
-            [0xDEAD_BEEF_CAFE_BABE, 0x1234_5678_9ABC_DEF0, 0, !0],
-        ];
-        for c in cases {
-            let expected_packed = packed_mul_x_inv(c);
-            let bs_in = packed_to_bitslice(&c);
-            let mut bs_acc = [0u64; 4];
-            m_vec_mul_add_x_inv::<4>(&bs_in, &mut bs_acc);
-            let got_packed = bitslice_to_packed(&bs_acc);
-            assert_eq!(
-                expected_packed, got_packed,
-                "mul_x_inv mismatch for {c:#x?}"
-            );
+    }
+
+    #[test]
+    fn multiply_bins_matches_reference() {
+        bins_match_reference::<4>();
+        bins_match_reference::<5>();
+        bins_match_reference::<7>();
+    }
+
+    /// Packed `v ← v·z mod f` exactly as `compute_rhs` in `mayo.c`, plus
+    /// clearing the nibbles past `m` (the C code leaves garbage there that
+    /// it never reads).
+    fn packed_mul_z<const L: usize>(v: &mut [u64; L], m: usize, f_tail: &[u8; 4]) {
+        let top_pos = ((m - 1) % 16) * 4;
+        let top = ((v[L - 1] >> top_pos) & 0xf) as u8;
+        v[L - 1] <<= 4;
+        for k in (0..L - 1).rev() {
+            v[k + 1] ^= v[k] >> 60;
+            v[k] <<= 4;
         }
+        for jj in 0..4 {
+            v[0] ^= (mul(top, f_tail[jj]) as u64) << (4 * jj);
+        }
+        if !m.is_multiple_of(16) {
+            v[L - 1] &= (1u64 << (4 * (m % 16))) - 1;
+        }
+    }
+
+    fn mul_z_matches<const L: usize>(m: usize, f_tail: [u8; 4]) {
+        let mut seed = 0x5555_aaaa_3333_ccccu64;
+        for _ in 0..200 {
+            let mut p = rand_vec::<L>(&mut seed);
+            if !m.is_multiple_of(16) {
+                p[L - 1] &= (1u64 << (4 * (m % 16))) - 1;
+            }
+            let mut bs = to_bitsliced(&p);
+            packed_mul_z(&mut p, m, &f_tail);
+            mul_z_mod_f(&mut bs, m, &f_tail);
+            assert_eq!(to_packed(&bs), p, "mul_z L={L}");
+        }
+    }
+
+    #[test]
+    fn mul_z_matches_packed_reference() {
+        mul_z_matches::<5>(80, crate::params::mayo1::F_TAIL);
+        mul_z_matches::<4>(64, crate::params::mayo2::F_TAIL);
+        mul_z_matches::<7>(108, crate::params::mayo3::F_TAIL);
     }
 }

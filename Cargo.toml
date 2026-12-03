@@ -3,7 +3,7 @@ name = "solana-mayo"
 authors = ["Dean Little <@deanmlittle>"]
 version = "0.1.0"
 edition = "2024"
-description = "Pure-Rust MAYO-2 (Round 2) signature verification, optimised for Solana SBF programs."
+description = "Pure-Rust MAYO-1 and MAYO-2 (NIST Round 3) signature verification, optimised for Solana SBF programs."
 repository = "https://github.com/blueshift-gg/solana-mayo"
 license = "MIT"
 keywords = ["mayo", "post-quantum", "signature", "solana", "no-std"]
@@ -18,6 +18,16 @@ members = [
     "program",
 ]
 
+[features]
+# Log remaining compute units at verify phase boundaries (profiling only).
+cu-trace = []
+
 [dependencies]
 solana-program-error = "3.0.1"
 solana-shake256 = "0.1.0"
+
+[target.'cfg(any(target_arch = "bpf", target_os = "solana"))'.dependencies]
+solana-define-syscall = "5.4.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

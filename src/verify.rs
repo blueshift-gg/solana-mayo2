@@ -1,474 +1,651 @@
-// Indexed loops here mirror the C reference's structure cell-by-cell;
-// rewriting as `.iter().enumerate()` reads worse against the spec.
+// Indexed loops here mirror the C reference's structure cell-by-cell.
 #![allow(clippy::needless_range_loop)]
 
-//! MAYO Verify: evaluate the public quadratic map `P*(s)` and check
-//! that it equals the SHAKE256-derived target `t`. Ports
-//! `eval_public_map` + `compute_rhs` from `mayo.c` (Round 2).
+//! MAYO Round 3 `Verify`: evaluate `P*(s) + L(s)` and compare it with the
+//! SHAKE256-derived target `t`. Ports `mayo_verify_epk` →
+//! `eval_public_map` → `m_calculate_PS_SPS` + `compute_rhs` from `mayo.c`.
 //!
-//! The expanded public key is three matrix blocks, each holding `m`
-//! field elements per cell (packed 16 nibbles / 64-bit limb,
-//! `m_vec_limbs = 4` for MAYO-2):
+//! The expanded public key is three blocks of m-vecs (bit-sliced, see
+//! [`crate::gf16`]):
 //!
-//! - `P1` — upper-triangular `v × v` (`v(v+1)/2` cells, 2080 m-vecs)
-//! - `P2` — dense `v × o` (`v · o` cells, 1088 m-vecs)
-//! - `P3` — upper-triangular `o × o` (`o(o+1)/2` cells, 153 m-vecs)
+//! - `P1` — upper-triangular `v × v`, row-major;
+//! - `P2` — dense `v × o`, row-major;
+//! - `P3` — upper-triangular `o × o`, row-major.
 //!
-//! Together they encode the symmetric `n × n` matrix `P` with
-//! `P = [ P1 | P2 ; 0 | P3 ]` (upper-triangular block view) acting as a
-//! quadratic form over `F_q^m`.
+//! Row `r` of the upper-triangular `n × n` matrix `P` therefore covers
+//! columns `r..n`: `P1[r, r..v] ‖ P2[r, 0..o]` for `r < v`, `P3[r-v, ..]`
+//! otherwise. With the `k` signature vectors `s_0..s_{k-1}`:
 //!
-//! Verify computes `SPS[i,j] = s_i^T · P · s_j` for `i,j ∈ [0,k)`
-//! (k = 4 stacked length-n signatures) — but only the *upper-triangular
-//! row sum* per the reference algorithm; `compute_rhs` then
-//! symmetrises across `(i,j) ↔ (j,i)` while doing the Horner
-//! polynomial evaluation in `z` modulo `f(z) = z^m + …`.
+//! ```text
+//! PS[r][c]  = Σ_{j ≥ r} P[r][j] · s_c[j]          (+ λ[r] when c = 0)
+//! SPS[a][c] = Σ_r s_a[r] · PS[r][c]
+//! y         = Σ_l z^l · (SPS[i_l][j_l] + SPS[j_l][i_l]·[i_l ≠ j_l])  mod f(z)
+//! ```
+//!
+//! where `(i_l, j_l)` is label `l` of the whipping schedule, and the
+//! signature is valid iff `y = t`.
+//!
+//! # Shape of the computation
+//!
+//! **Rows** (`walk_row`). One pass over `P`. For row `r`, every cell
+//! `P[r][j]` is XORed into bin `s_c[j]` of each column's 16-bin accumulator
+//! (`K` bins per cell, through a precomputed pointer table); a
+//! `multiply_bins` per column then yields `PS[r][c] = Σ_v v·bin[v]`, stored.
+//! λ enters exactly as in the reference: XORed into `PS[r][0]`.
+//!
+//! **SPS slots** (`sps_slot`). `SPS` is never formed: `compute_rhs` only
+//! reads `SPS[a][c] + SPS[c][a]`, and both halves share one set of bins —
+//! `PS[r][c]` in bin `s_a[r]` plus `PS[r][a]` in bin `s_c[r]` — so there are
+//! `k(k+1)/2` slots, not `k²`. The bins are never stored either: rows are
+//! counting-sorted by `s_a[r]` into the order the `multiply_bins` chains
+//! consume bins, so each slot streams its rows straight into one register
+//! accumulator (`acc ← x⁻¹·acc + bin`, then the `x` chain).
+//! `formal_verification/Mayo/Sps.lean` (`fill_perm`, `spsSlot_offdiag`)
+//! and `Mayo/MultiplyBins.lean` (`chainAcc_eq_schedule`) prove the rewrite.
+//!
+//! **Resumable.** The work is split into units — λ, each row, and the
+//! finish (slots, `compute_rhs`, compare) — that [`step`] runs while the
+//! caller's budget allows, keeping all state in the [`Workspace`]. A
+//! verify too big for one Solana transaction (MAYO-1, MAYO-3) resumes in
+//! the next one; [`verify_prepared`] just runs every unit.
 
-use crate::gf16::{m_vec_add, m_vec_multiply_bins};
-use crate::params::{F_TAIL, K, M, M_VEC_LIMBS, N, O, P1_BYTES, P1_VECS, P2_BYTES, V};
+use core::mem::size_of;
 
-/// Solana SBF runtime syscall: `memset(dst, c, n)`. ~85 CU per call
-/// regardless of `n`, plus ~6 CU/100 B copied — much cheaper than
-/// the `~256 × u64-store` loop LLVM emits for a Rust `[[[0; …]; …]; K]`
-/// array literal on the 2 KB per-row bin reset.
+use crate::aes::{aes128_ctr, aes128_key_schedule};
+use crate::codec::{MAX_T_ENC, decode_nibbles, shake256_digest, target_and_lambda_seed};
+use crate::gf16::{
+    CHAIN_X, CHAIN_X_INV, mul_x, mul_x_inv, mul_z_mod_f, multiply_bins, to_bitsliced,
+};
+use crate::params::{LAMBDA_SEED_BYTES, MAX_DIGEST_BYTES};
+
+#[cfg(target_endian = "big")]
+compile_error!("the expanded key and λ are reinterpreted as little-endian u64 limbs");
+
+// `sol_memset_` is a flat ~100 CU per call (up to its per-byte rate), much
+// cheaper than the u64-store loop LLVM emits for multi-KiB zeroing.
 #[cfg(any(target_arch = "bpf", target_os = "solana"))]
-unsafe extern "C" {
-    fn sol_memset_(dst: *mut u8, c: u8, n: u64);
-}
+use solana_define_syscall::definitions::sol_memset_;
 
-/// Number of u64 limbs in P1 (`P1_VECS · M_VEC_LIMBS`).
-pub const P1_LIMBS: usize = P1_VECS * M_VEC_LIMBS;
-
-/// Borrow an EPK byte slice as an aligned `&[u64]` of P1 limbs followed
-/// by P2 and P3 (the three blocks are tightly packed). The caller passes
-/// the EPK already in the right layout (see `expand::expand_pk`).
-///
-/// # Safety
-///
-/// `epk` must be 8-byte aligned (account data and `static` blobs are; a
-/// `Vec<u8>` may not be) and exactly `EPK_BYTES` long. The cast simply
-/// reinterprets the byte image as `u64` limbs.
-#[inline]
-pub unsafe fn epk_limbs(epk: &[u8]) -> &[u64] {
-    debug_assert_eq!(epk.len() % 8, 0);
-    debug_assert!((epk.as_ptr() as usize).is_multiple_of(8));
-    unsafe { core::slice::from_raw_parts(epk.as_ptr() as *const u64, epk.len() / 8) }
-}
-
-/// `eval_public_map(s, P1, P2, P3) → SPS` (k×k matrix of m-vecs).
-///
-/// **K-column fused walk, nested-frame SPS bins**: read every P cell
-/// exactly once and bin into all `K` per-col accumulators in one inner
-/// pass. The per-row K-fold multiply_bins yields `ps_row[K]`, which
-/// then bin-accumulates into K independent `sps_bins_aX[K][16]` arrays
-/// — one per "a" — for a final K-fold multiply_bins after all rows.
-///
-/// The wrinkle is memory: `K · K · 16 · L` = 8 KB of persistent SPS
-/// bins blows the 4 KB SBF frame cap. The fix is to spread the K SPS
-/// bin arrays across K nested `#[inline(never)]` frames (2 KB each),
-/// passed as `&mut` parameters down to the deepest frame
-/// (`fused_walk_inner`) which sees all K simultaneously. On unwind,
-/// each frame distributes its own `a`-slot via `multiply_bins`. Total
-/// stack ≈ 12 KB across 5 frames (well under SBF's 64-frame × 4 KB =
-/// 256 KB total).
-///
-/// Bit-identical to the per-col `ps_column` + `accumulate_sps_column`
-/// approach it replaces — same operation count, same semantics, just
-/// the cell-load amortised K-fold.
-#[inline(never)]
-fn calculate_sps(
-    p1: &[u64],
-    p2: &[u64],
-    p3: &[u64],
-    s: &[u8; K * N],
-    sps: &mut [[u64; M_VEC_LIMBS]; K * K],
-) {
-    for r in sps.iter_mut() {
-        *r = [0; M_VEC_LIMBS];
-    }
-    // Nested-frame K-fused walk: walk P once, but distribute the K-fold
-    // SPS bin storage (8 KB total) across K nested frames so each holds
-    // only its own `a`-slot worth of SPS bins (2 KB). The deepest frame
-    // does the actual fused walk with all K `sps_bins[a]` arrays in
-    // scope via `&mut`. On unwind, each frame `multiply_bins`-
-    // distributes its own slot into `sps[a, *]`.
-    calc_sps_a0(p1, p2, p3, s, sps);
-}
-
-#[inline(never)]
-fn calc_sps_a0(
-    p1: &[u64],
-    p2: &[u64],
-    p3: &[u64],
-    s: &[u8; K * N],
-    sps: &mut [[u64; M_VEC_LIMBS]; K * K],
-) {
-    let mut sps_bins_a0 = [[[0u64; M_VEC_LIMBS]; 16]; K];
-    calc_sps_a1(p1, p2, p3, s, sps, &mut sps_bins_a0);
-    // Distribute a=0's bins into sps[0..K].
-    for c in 0..K {
-        let mut out = [0u64; M_VEC_LIMBS];
-        m_vec_multiply_bins::<M_VEC_LIMBS>(&mut sps_bins_a0[c], &mut out);
-        m_vec_add::<M_VEC_LIMBS>(&out, &mut sps[c]);
-    }
-}
-
-#[inline(never)]
-fn calc_sps_a1(
-    p1: &[u64],
-    p2: &[u64],
-    p3: &[u64],
-    s: &[u8; K * N],
-    sps: &mut [[u64; M_VEC_LIMBS]; K * K],
-    sps_bins_a0: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-) {
-    let mut sps_bins_a1 = [[[0u64; M_VEC_LIMBS]; 16]; K];
-    calc_sps_a2(p1, p2, p3, s, sps, sps_bins_a0, &mut sps_bins_a1);
-    for c in 0..K {
-        let mut out = [0u64; M_VEC_LIMBS];
-        m_vec_multiply_bins::<M_VEC_LIMBS>(&mut sps_bins_a1[c], &mut out);
-        m_vec_add::<M_VEC_LIMBS>(&out, &mut sps[K + c]);
-    }
-}
-
-#[inline(never)]
-fn calc_sps_a2(
-    p1: &[u64],
-    p2: &[u64],
-    p3: &[u64],
-    s: &[u8; K * N],
-    sps: &mut [[u64; M_VEC_LIMBS]; K * K],
-    sps_bins_a0: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-    sps_bins_a1: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-) {
-    let mut sps_bins_a2 = [[[0u64; M_VEC_LIMBS]; 16]; K];
-    calc_sps_a3(
-        p1,
-        p2,
-        p3,
-        s,
-        sps,
-        sps_bins_a0,
-        sps_bins_a1,
-        &mut sps_bins_a2,
-    );
-    for c in 0..K {
-        let mut out = [0u64; M_VEC_LIMBS];
-        m_vec_multiply_bins::<M_VEC_LIMBS>(&mut sps_bins_a2[c], &mut out);
-        m_vec_add::<M_VEC_LIMBS>(&out, &mut sps[2 * K + c]);
-    }
-}
-
-#[inline(never)]
-#[allow(clippy::too_many_arguments)]
-fn calc_sps_a3(
-    p1: &[u64],
-    p2: &[u64],
-    p3: &[u64],
-    s: &[u8; K * N],
-    sps: &mut [[u64; M_VEC_LIMBS]; K * K],
-    sps_bins_a0: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-    sps_bins_a1: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-    sps_bins_a2: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-) {
-    let mut sps_bins_a3 = [[[0u64; M_VEC_LIMBS]; 16]; K];
-    fused_walk_inner(
-        p1,
-        p2,
-        p3,
-        s,
-        sps_bins_a0,
-        sps_bins_a1,
-        sps_bins_a2,
-        &mut sps_bins_a3,
-    );
-    for c in 0..K {
-        let mut out = [0u64; M_VEC_LIMBS];
-        m_vec_multiply_bins::<M_VEC_LIMBS>(&mut sps_bins_a3[c], &mut out);
-        m_vec_add::<M_VEC_LIMBS>(&out, &mut sps[3 * K + c]);
-    }
-}
-
-/// The actual P-walk: one pass through `P1 ‖ P2 ‖ P3`, accumulating
-/// into K per-col bin sets per row, then `multiply_bins` to K ps_row
-/// values, then bin-add ps_row[c] into `sps_bins_aX[c][s[aX·N + r]]`
-/// for each of the K `a` values.
-#[inline(never)]
-#[allow(clippy::too_many_arguments)]
-fn fused_walk_inner(
-    p1: &[u64],
-    p2: &[u64],
-    p3: &[u64],
-    s: &[u8; K * N],
-    sps_bins_a0: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-    sps_bins_a1: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-    sps_bins_a2: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-    sps_bins_a3: &mut [[[u64; M_VEC_LIMBS]; 16]; K],
-) {
-    // `bins` is re-zeroed at the top of every row — multiply_bins is
-    // destructive, so they must be reset each iteration. (A
-    // "consume-and-zero" multiply_bins variant was tried — it added
-    // 14 src-zero stores per call instead of saving the per-row
-    // memset, measured +23k CU worse. The bulk per-row memset codegen
-    // beats per-call stores.)
-    // **s interleave**: re-layout the K=4 wire columns of `s` so each
-    // position `p` has its 4 nibbles in 4 contiguous bytes
-    // (`s_inter[K·p + c]`). The per-cell `fan!` macro then loads 4 s
-    // values as one base+constant-offset sequence instead of K=4
-    // address computes at stride N. Re-layout cost: K·N = 324 byte
-    // copies once (~700 CU); savings: ~3 ops per cell × 13 284 cells.
-    let mut s_inter = [0u8; K * N];
-    for p in 0..N {
-        for c in 0..K {
-            s_inter[K * p + c] = s[c * N + p];
-        }
-    }
-    let s_inter_ptr = s_inter.as_ptr();
-
-    let mut bins = [[[0u64; M_VEC_LIMBS]; 16]; K];
-    let mut p1_ptr = p1.as_ptr();
-    let mut p3_ptr = p3.as_ptr();
-    const BINS_BYTES: usize = K * 16 * M_VEC_LIMBS * 8;
-    for r in 0..N {
-        // Per-row bin reset via Solana's `sol_memset_` syscall.
-        // Consume-zero in `multiply_bins` was tried (zero each src
-        // after schedule consumption to skip this reset) — measured
-        // +32k CU worse even in bit-sliced form. The per-call zero
-        // stores compose into a load-store dep chain LLVM can't
-        // schedule cleanly.
-        #[cfg(any(target_arch = "bpf", target_os = "solana"))]
-        unsafe {
-            sol_memset_(bins.as_mut_ptr() as *mut u8, 0, BINS_BYTES as u64);
-        }
-        #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-        unsafe {
-            core::ptr::write_bytes(bins.as_mut_ptr() as *mut u8, 0, BINS_BYTES);
-        }
-        // Inline-XOR macro: read 4 cell limbs into u64 locals (forces
-        // register residence, no per-bin reload via `&[u64; 4]`), then
-        // fan out 4 K-fold bin XORs directly. `s` accessed via the
-        // interleaved layout — K bytes at consecutive offsets.
-        macro_rules! fan {
-            ($ptr:ident, $s_base:expr) => {{
-                let c0 = unsafe { *$ptr };
-                let c1 = unsafe { *$ptr.add(1) };
-                let c2 = unsafe { *$ptr.add(2) };
-                let c3 = unsafe { *$ptr.add(3) };
-                let sp = unsafe { s_inter_ptr.add(K * $s_base) };
-                let s0 = unsafe { *sp } as usize;
-                let s1 = unsafe { *sp.add(1) } as usize;
-                let s2 = unsafe { *sp.add(2) } as usize;
-                let s3 = unsafe { *sp.add(3) } as usize;
-                unsafe { core::hint::assert_unchecked(s0 < 16) };
-                unsafe { core::hint::assert_unchecked(s1 < 16) };
-                unsafe { core::hint::assert_unchecked(s2 < 16) };
-                unsafe { core::hint::assert_unchecked(s3 < 16) };
-                // Interleave the K-fold per-limb XORs across the 4 bin
-                // slots — LLVM gets 16 independent (load, XOR, store)
-                // chains per limb to schedule instead of 4 sequential
-                // per-bin runs.
-                let b0 = &mut bins[0][s0] as *mut [u64; M_VEC_LIMBS];
-                let b1 = &mut bins[1][s1] as *mut [u64; M_VEC_LIMBS];
-                let b2 = &mut bins[2][s2] as *mut [u64; M_VEC_LIMBS];
-                let b3 = &mut bins[3][s3] as *mut [u64; M_VEC_LIMBS];
-                unsafe {
-                    (*b0)[0] ^= c0;
-                    (*b1)[0] ^= c0;
-                    (*b2)[0] ^= c0;
-                    (*b3)[0] ^= c0;
-                    (*b0)[1] ^= c1;
-                    (*b1)[1] ^= c1;
-                    (*b2)[1] ^= c1;
-                    (*b3)[1] ^= c1;
-                    (*b0)[2] ^= c2;
-                    (*b1)[2] ^= c2;
-                    (*b2)[2] ^= c2;
-                    (*b3)[2] ^= c2;
-                    (*b0)[3] ^= c3;
-                    (*b1)[3] ^= c3;
-                    (*b2)[3] ^= c3;
-                    (*b3)[3] ^= c3;
-                }
-                $ptr = unsafe { $ptr.add(M_VEC_LIMBS) };
-            }};
-        }
-        if r < V {
-            for j in r..V {
-                fan!(p1_ptr, j);
-            }
-            let mut p2_ptr = unsafe { p2.as_ptr().add(r * O * M_VEC_LIMBS) };
-            for j in 0..O {
-                fan!(p2_ptr, V + j);
-            }
-        } else {
-            for j in r..N {
-                fan!(p3_ptr, j);
-            }
-        }
-        // K multiply_bins per row → ps_row[K].
-        let mut ps_row = [[0u64; M_VEC_LIMBS]; K];
-        for c in 0..K {
-            m_vec_multiply_bins::<M_VEC_LIMBS>(&mut bins[c], &mut ps_row[c]);
-        }
-        // SPS bin updates: each ps_row[c] goes into sps_bins_aX[c][s[aX·N + r]]
-        // for each X in 0..K. K·K = 16 cheap m_vec_add per row.
-        let sp = unsafe { s_inter_ptr.add(K * r) };
-        let s0 = unsafe { *sp } as usize;
-        let s1 = unsafe { *sp.add(1) } as usize;
-        let s2 = unsafe { *sp.add(2) } as usize;
-        let s3 = unsafe { *sp.add(3) } as usize;
-        unsafe { core::hint::assert_unchecked(s0 < 16) };
-        unsafe { core::hint::assert_unchecked(s1 < 16) };
-        unsafe { core::hint::assert_unchecked(s2 < 16) };
-        unsafe { core::hint::assert_unchecked(s3 < 16) };
-        // Per-limb interleaved fan-out across all 4 SPS bin sets —
-        // same shape as the cell walk above. Hoists ps_row[c] limbs
-        // into u64 locals so the 16 cross-bin XORs all reuse them.
-        for c in 0..K {
-            let p0 = ps_row[c][0];
-            let p1 = ps_row[c][1];
-            let p2v = ps_row[c][2];
-            let p3v = ps_row[c][3];
-            let b0 = &mut sps_bins_a0[c][s0] as *mut [u64; M_VEC_LIMBS];
-            let b1 = &mut sps_bins_a1[c][s1] as *mut [u64; M_VEC_LIMBS];
-            let b2 = &mut sps_bins_a2[c][s2] as *mut [u64; M_VEC_LIMBS];
-            let b3 = &mut sps_bins_a3[c][s3] as *mut [u64; M_VEC_LIMBS];
-            unsafe {
-                (*b0)[0] ^= p0;
-                (*b1)[0] ^= p0;
-                (*b2)[0] ^= p0;
-                (*b3)[0] ^= p0;
-                (*b0)[1] ^= p1;
-                (*b1)[1] ^= p1;
-                (*b2)[1] ^= p1;
-                (*b3)[1] ^= p1;
-                (*b0)[2] ^= p2v;
-                (*b1)[2] ^= p2v;
-                (*b2)[2] ^= p2v;
-                (*b3)[2] ^= p2v;
-                (*b0)[3] ^= p3v;
-                (*b1)[3] ^= p3v;
-                (*b2)[3] ^= p3v;
-                (*b3)[3] ^= p3v;
-            }
-        }
-    }
-}
-
-/// Reduce-mod-`f(z)` Horner evaluation of the bilinear-form-in-`z`
-/// polynomial produced by [`calculate_sps`]. Symmetrises across
-/// `(i,j) ↔ (j,i)` (the reference's `m_calculate_PS_SPS` only fills the
-/// upper-triangular `SPS` block, so `compute_rhs` adds both halves).
-///
-/// Returns `y ∈ F_q^m` (one nibble per byte), the value that should
-/// equal the SHAKE-derived target `t` for a valid signature.
-///
-/// `sps` arrives in **bit-sliced** layout (matching the verify hot
-/// path's bin format). The Horner loop needs byte-level nibble access
-/// for the `top·f_tail` reduction, so we transpose the 16 m-vecs back
-/// to packed once at entry — 16 × ~200 ops ≈ 3 k ops, negligible.
-///
-/// `temp` holds the rolling polynomial state as `m_vec_limbs` u64s
-/// viewed as `M_BYTES` little-endian bytes (this lets the `top·f_tail`
-/// reduction nibble-XOR into the low bytes without endianness games).
-fn compute_rhs(sps_bs: &[[u64; M_VEC_LIMBS]; K * K]) -> [u8; M] {
-    // Transpose the K·K = 16 SPS m-vecs from bit-sliced back to packed
-    // — the Horner loop below indexes the polynomial state byte-by-
-    // byte, which is the packed view's natural shape.
-    let mut sps = [[0u64; M_VEC_LIMBS]; K * K];
-    for i in 0..(K * K) {
-        sps[i] = crate::gf16::bitslice_to_packed(&sps_bs[i]);
-    }
-    // For MAYO-2, m = 64, so M_BYTES = M / 2 = 32, M_VEC_LIMBS * 8 = 32 ⇒
-    // `temp_bytes` and `temp` overlay the same 32-byte scratch.
-    let mut temp = [0u64; M_VEC_LIMBS];
-
-    // top_pos = ((m-1) % 16) * 4 = 15 * 4 = 60 for MAYO-2.
-    const TOP_POS: usize = ((M - 1) % 16) * 4;
-
-    for i in (0..K).rev() {
-        for j in i..K {
-            // multiply by X — shift `temp` up 4 bits across limbs
-            let top = ((temp[M_VEC_LIMBS - 1] >> TOP_POS) & 0xF) as u8;
-            temp[M_VEC_LIMBS - 1] <<= 4;
-            for k in (0..M_VEC_LIMBS - 1).rev() {
-                temp[k + 1] |= temp[k] >> 60;
-                temp[k] <<= 4;
-            }
-            // reduce mod f(z): XOR `top · f_tail[jj]` into low nibbles of temp
-            // (nibble jj of temp_bytes, i.e. byte jj/2 with shift 4 for odd jj).
-            for (jj, &ft) in F_TAIL.iter().enumerate() {
-                if ft == 0 {
-                    continue;
-                }
-                let prod = crate::gf16::mul_f(top, ft) as u64;
-                // place into temp viewed as little-endian bytes
-                let nibble_idx = jj; // jj ∈ [0..F_TAIL.len()) = [0..4), all in temp_bytes[0..2]
-                let byte_idx = nibble_idx / 2;
-                let shift_in_byte = (nibble_idx & 1) * 4;
-                // temp is little-endian u64s: byte `b` of temp is in limb `b/8`,
-                // shift `(b % 8) * 8`.
-                let limb = byte_idx / 8;
-                let limb_byte_shift = (byte_idx % 8) * 8;
-                temp[limb] ^= prod << (limb_byte_shift + shift_in_byte);
-            }
-            // extract from sps and add (with symmetrisation for i != j)
-            for k in 0..M_VEC_LIMBS {
-                let mut v = sps[i * K + j][k];
-                if i != j {
-                    v ^= sps[j * K + i][k];
-                }
-                temp[k] ^= v;
-            }
-        }
-    }
-
-    // y = (zero target XOR temp) = temp's m nibbles, unpacked.
-    let mut y = [0u8; M];
-    for i in (0..M).step_by(2) {
-        let byte = byte_of_temp(&temp, i / 2);
-        y[i] = byte & 0x0F;
-        y[i + 1] = byte >> 4;
-    }
-    y
-}
-
+/// Log remaining compute units (only with the `cu-trace` feature on SBF).
 #[inline(always)]
-fn byte_of_temp(temp: &[u64; M_VEC_LIMBS], idx: usize) -> u8 {
-    let limb = idx / 8;
-    let shift = (idx % 8) * 8;
-    (temp[limb] >> shift) as u8
+fn trace() {
+    #[cfg(all(feature = "cu-trace", any(target_arch = "bpf", target_os = "solana")))]
+    unsafe {
+        solana_define_syscall::definitions::sol_log_compute_units_()
+    };
 }
 
-/// Top-level: evaluate `P*(s)` and compare to `t`. `t` is `M` nibbles
-/// (one nibble per byte) — the SHAKE-derived target produced by
-/// [`crate::codec::compute_target`].
-#[inline(never)]
-pub fn eval_and_compare(epk: &[u8], s: &[u8; K * N], t: &[u8; M]) -> bool {
-    // SAFETY: caller (lib.rs) only ever passes 8-aligned EPK buffers
-    // (account data, `static` blobs, or stack-allocated `[u64; …]`
-    // recast to bytes).
-    let p = unsafe { epk_limbs(epk) };
-    let p1 = &p[..P1_LIMBS];
-    let p2 = &p[P1_LIMBS..P1_LIMBS + P2_BYTES / 8];
-    let p3 = &p[P1_LIMBS + P2_BYTES / 8..];
-    debug_assert_eq!(p1.len() * 8, P1_BYTES);
-
-    let mut sps = [[0u64; M_VEC_LIMBS]; K * K];
-    calculate_sps(p1, p2, p3, s, &mut sps);
-    let y = compute_rhs(&sps);
-    constant_subset_eq(&y, t)
+/// Zero `n` bytes at `dst`.
+#[inline(always)]
+unsafe fn zero(dst: *mut u8, n: usize) {
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    unsafe {
+        sol_memset_(dst, 0, n as u64)
+    };
+    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+    unsafe {
+        core::ptr::write_bytes(dst, 0, n)
+    };
 }
 
-#[inline]
-fn constant_subset_eq(a: &[u8; M], b: &[u8; M]) -> bool {
-    // M = 64. Batch as 8 × u64 reads — one `ldxdw` per 8 bytes beats
-    // the 64-iter byte loop.
-    let mut diff = 0u64;
-    for i in 0..(M / 8) {
-        let av = u64::from_ne_bytes(unsafe { *(a.as_ptr().add(i * 8) as *const [u8; 8]) });
-        let bv = u64::from_ne_bytes(unsafe { *(b.as_ptr().add(i * 8) as *const [u8; 8]) });
-        diff |= av ^ bv;
+/// All state of one verify: ~24 KiB (MAYO-2), ~57 KiB (MAYO-1), ~115 KiB
+/// (MAYO-3).
+///
+/// Too large for the 4 KiB SBF stack frame, so the caller owns it: on SBF
+/// a program points it at the heap (`0x3_0000_0000`) for a one-shot verify,
+/// or at account data for a verify resumed across transactions; on the host
+/// it can live in a `Box`. Contents before `begin` are irrelevant — every
+/// field is overwritten or zeroed before it is read. Between steps it holds
+/// no pointers that outlive an instruction (they are rebuilt per step), so
+/// it can live in an account whose address differs between transactions.
+///
+/// Type parameters: `N` variables, `K` whip vectors, `L` limbs per m-vec,
+/// `KS = K(K+1)/2` symmetric SPS slots.
+#[repr(C, align(8))]
+pub struct Workspace<const N: usize, const K: usize, const L: usize, const KS: usize> {
+    /// Resumable-verify phase (`PHASE_*`).
+    phase: u64,
+    /// Next P row to walk in `PHASE_WALK`.
+    row: u64,
+    /// The target `t`, bit-sliced.
+    t: [u64; L],
+    /// λ seed (AES key ‖ IV) from `tEnc`.
+    seed: [u8; LAMBDA_SEED_BYTES],
+    /// `SHAKE256(message)` (MAYO-1/2 use the first 32 bytes).
+    digest: [u8; MAX_DIGEST_BYTES],
+    /// Per-row PS accumulators: `K` columns × 16 bins.
+    row_bins: [[[u64; L]; 16]; K],
+    /// `PS[r][c]` (λ already folded into column 0).
+    ps: [[[u64; L]; K]; N],
+    /// For each `a`: pointers to the PS rows, grouped by the chain position
+    /// of `s_a[r]` (counting sort), so the SPS stage streams one bin at a
+    /// time. Absolute pointers keep the column offset a load immediate.
+    groups: [[*const u8; N]; K],
+    /// `groups[a][starts[a][v]..starts[a][v+1]]` is the group of value `v`.
+    starts: [[u8; 17]; K],
+    /// `bin_ptrs[j][c] = &row_bins[c][s_c[j]]`, built once per verify so
+    /// the cell walk does no index arithmetic.
+    bin_ptrs: [[*mut [u64; L]; K]; N],
+    /// λ, one bit-sliced m-vec per variable.
+    lambda: [[u64; L]; N],
+    /// `SPS[a][c] + SPS[c][a]` (or `SPS[a][a]`), slot `c(c+1)/2 + a`, `a ≤ c`.
+    sym: [[u64; L]; KS],
+    /// Decoded signature, one nibble per byte.
+    s: [[u8; N]; K],
+}
+
+impl<const N: usize, const K: usize, const L: usize, const KS: usize> Workspace<N, K, L, KS> {
+    /// Byte size of the workspace.
+    pub const LEN: usize = size_of::<Self>();
+
+    /// `SHAKE256(message)` of the verify started by `begin` (48 bytes; the
+    /// parameter set's digest is its prefix — 32 bytes for MAYO-1/2). Lets a
+    /// verify that spans transactions be bound to its message.
+    pub fn message_digest(&self) -> &[u8; MAX_DIGEST_BYTES] {
+        &self.digest
     }
-    diff == 0
+
+    /// Reinterpret `LEN` bytes of caller-owned memory as a workspace.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` must be 8-byte aligned, valid for reads and writes of
+    /// [`Self::LEN`] bytes for `'a`, and not aliased for `'a`. Any bit
+    /// pattern is a valid workspace (it is plain integers and pointers that
+    /// are rewritten before use), so uninitialised or reused memory is fine.
+    pub unsafe fn from_ptr<'a>(ptr: *mut u8) -> &'a mut Self {
+        debug_assert!((ptr as usize).is_multiple_of(8));
+        unsafe { &mut *(ptr as *mut Self) }
+    }
+}
+
+/// Everything about a parameter set that the generic engine needs beyond
+/// its const-generic dimensions.
+pub struct Shape {
+    /// `f(z)` tail taps.
+    pub f_tail: [u8; 4],
+    /// Number of equations `m`.
+    pub m: usize,
+    /// Signature bytes holding `encode(s)`.
+    pub s_bytes: usize,
+    /// `m / 2`.
+    pub m_bytes: usize,
+    /// `SHAKE256(message)` digest bytes.
+    pub digest_bytes: usize,
+    /// Salt bytes at the end of the signature.
+    pub salt_bytes: usize,
+}
+
+/// Unpack `n = bytes.len() / m_bytes` nibble-packed m-vecs, laid out back to
+/// back at the start of `bytes`, in place into `L`-limb slots (`8·L` bytes
+/// each, padding nibbles zeroed). Back to front, as `unpack_m_vecs` in
+/// `mayo.c`, since the limb layout is the wider one. A no-op when
+/// `m_bytes = 8·L`.
+#[inline]
+pub fn unpack_in_place<const L: usize>(bytes: &mut [u8], m_bytes: usize, n: usize) {
+    if m_bytes == 8 * L {
+        return;
+    }
+    debug_assert!(bytes.len() >= n * 8 * L);
+    for i in (0..n).rev() {
+        bytes.copy_within(i * m_bytes..(i + 1) * m_bytes, i * 8 * L);
+        bytes[i * 8 * L + m_bytes..(i + 1) * 8 * L].fill(0);
+    }
+}
+
+/// `Workspace::phase`: λ not derived yet.
+pub const PHASE_LAMBDA: u64 = 0;
+/// `Workspace::phase`: walking P rows from `Workspace::row`.
+pub const PHASE_WALK: u64 = 1;
+/// `Workspace::phase`: SPS, `compute_rhs` and the comparison remain.
+pub const PHASE_FINISH: u64 = 2;
+/// `Workspace::phase`: done, the signature is valid.
+pub const PHASE_ACCEPTED: u64 = 3;
+/// `Workspace::phase`: done, the signature is invalid.
+pub const PHASE_REJECTED: u64 = 4;
+
+/// A unit of resumable-verify work, offered to the caller's budget check
+/// before it runs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Unit {
+    /// Derive λ: `⌈n·m/32⌉` AES blocks (the biggest unit).
+    Lambda,
+    /// Walk one row of `P` (at most `n` cells).
+    Row,
+    /// Group rows, all symmetric SPS slots, `compute_rhs`, compare.
+    Finish,
+}
+
+/// Outcome of a resumable-verify step.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Status {
+    /// More work remains; call `step` again (e.g. in the next transaction).
+    Pending,
+    /// The signature is valid.
+    Accepted,
+    /// The signature is invalid.
+    Rejected,
+}
+
+/// Start a verify of `sig` over `message`: hash, derive `t` and the λ seed,
+/// decode `s`. Cheap (two SHAKE256 calls); the expensive work is `step`.
+#[inline(never)]
+pub fn begin<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    shape: &Shape,
+    message: &[u8],
+    sig: &[u8],
+    ws: &mut Workspace<N, K, L, KS>,
+) {
+    debug_assert_eq!(sig.len(), shape.s_bytes + shape.salt_bytes);
+    // t ‖ λ-seed = SHAKE256(SHAKE256(m) ‖ salt).
+    trace();
+    let digest = shake256_digest(message);
+    let mut t_enc = [0u8; MAX_T_ENC];
+    target_and_lambda_seed(
+        &digest[..shape.digest_bytes],
+        &sig[shape.s_bytes..],
+        &mut t_enc,
+    );
+    trace();
+    ws.digest = digest;
+    ws.seed
+        .copy_from_slice(&t_enc[shape.m_bytes..shape.m_bytes + LAMBDA_SEED_BYTES]);
+    // t is the first m/2 bytes of tEnc; the rest of its last limb is zero.
+    let mut t_bytes = [0u8; 64];
+    t_bytes[..shape.m_bytes].copy_from_slice(&t_enc[..shape.m_bytes]);
+    let mut t_packed = [0u64; L];
+    for i in 0..L {
+        t_packed[i] = u64::from_le_bytes(t_bytes[8 * i..8 * i + 8].try_into().unwrap());
+    }
+    ws.t = to_bitsliced(&t_packed);
+    // s, one nibble per byte.
+    // SAFETY: `[[u8; N]; K]` is `K·N` contiguous bytes.
+    let s_flat = unsafe { core::slice::from_raw_parts_mut(ws.s.as_mut_ptr() as *mut u8, K * N) };
+    decode_nibbles(&sig[..shape.s_bytes], s_flat);
+    ws.phase = PHASE_LAMBDA;
+    ws.row = 0;
+}
+
+/// Run verify units in order while `budget(unit)` allows, from wherever the
+/// workspace left off. `budget` is asked before every unit; returning
+/// `false` stops with [`Status::Pending`]. With `|_| true` this runs to
+/// completion.
+///
+/// `whip_slots[l]` is the symmetric slot read by whipping label `l`; `epk`
+/// is the bit-sliced expanded key (`P1 ‖ P2 ‖ P3`).
+#[inline(never)]
+pub fn step<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    shape: &Shape,
+    whip_slots: &[u8; KS],
+    epk: &[[u64; L]],
+    ws: &mut Workspace<N, K, L, KS>,
+    mut budget: impl FnMut(Unit) -> bool,
+) -> Status {
+    debug_assert_eq!(N, V + O);
+    debug_assert_eq!(epk.len(), V * (V + 1) / 2 + V * O + O * (O + 1) / 2);
+    loop {
+        match ws.phase {
+            PHASE_LAMBDA => {
+                if !budget(Unit::Lambda) {
+                    return Status::Pending;
+                }
+                // SAFETY: `[[u64; L]; N]` is `8·L·N` contiguous bytes.
+                let bytes = unsafe {
+                    core::slice::from_raw_parts_mut(ws.lambda.as_mut_ptr() as *mut u8, 8 * L * N)
+                };
+                let seed = ws.seed;
+                derive_lambda::<L>(&seed, shape.m_bytes, bytes);
+                trace();
+                ws.phase = PHASE_WALK;
+            }
+            PHASE_WALK => {
+                build_bin_ptrs(ws);
+                while (ws.row as usize) < N {
+                    if !budget(Unit::Row) {
+                        return Status::Pending;
+                    }
+                    walk_row::<N, V, O, K, L, KS>(epk, ws, ws.row as usize);
+                    ws.row += 1;
+                }
+                trace();
+                ws.phase = PHASE_FINISH;
+            }
+            PHASE_FINISH => {
+                if !budget(Unit::Finish) {
+                    return Status::Pending;
+                }
+                let y = finish(shape, whip_slots, ws);
+                let mut diff = 0u64;
+                for i in 0..L {
+                    diff |= y[i] ^ ws.t[i];
+                }
+                ws.phase = if diff == 0 {
+                    PHASE_ACCEPTED
+                } else {
+                    PHASE_REJECTED
+                };
+            }
+            PHASE_ACCEPTED => return Status::Accepted,
+            _ => return Status::Rejected,
+        }
+    }
+}
+
+/// One-shot verify: [`begin`] then [`step`] to completion.
+#[inline(never)]
+pub fn verify_prepared<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    shape: &Shape,
+    whip_slots: &[u8; KS],
+    epk: &[[u64; L]],
+    message: &[u8],
+    sig: &[u8],
+    ws: &mut Workspace<N, K, L, KS>,
+) -> bool {
+    begin(shape, message, sig, ws);
+    step::<N, V, O, K, L, KS>(shape, whip_slots, epk, ws, |_| true) == Status::Accepted
+}
+
+/// `(P*(s) + L(s), t)`, both bit-sliced: the whole evaluated vector, so the
+/// differential tests can compare it with a reference implementation, not
+/// just the accept bit.
+pub fn public_map<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    shape: &Shape,
+    whip_slots: &[u8; KS],
+    epk: &[[u64; L]],
+    message: &[u8],
+    sig: &[u8],
+    ws: &mut Workspace<N, K, L, KS>,
+) -> ([u64; L], [u64; L]) {
+    begin(shape, message, sig, ws);
+    // Run everything but the finish unit, then finish by hand to keep `y`.
+    let pending = step::<N, V, O, K, L, KS>(shape, whip_slots, epk, ws, |u| u != Unit::Finish);
+    debug_assert_eq!(pending, Status::Pending);
+    (finish(shape, whip_slots, ws), ws.t)
+}
+
+/// Group rows, every symmetric SPS slot, and `compute_rhs`: returns
+/// `P*(s) + L(s)` bit-sliced.
+#[inline(never)]
+fn finish<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    shape: &Shape,
+    whip_slots: &[u8; KS],
+    ws: &mut Workspace<N, K, L, KS>,
+) -> [u64; L] {
+    group_rows(ws);
+    sps_slots(ws);
+    trace();
+    // compute_rhs: Horner in z over the whipping labels, highest first, so
+    // label l ends up multiplied by z^l.
+    let mut acc = [0u64; L];
+    for l in (0..KS).rev() {
+        mul_z_mod_f(&mut acc, shape.m, &shape.f_tail);
+        let v = &ws.sym[whip_slots[l] as usize];
+        for i in 0..L {
+            acc[i] ^= v[i];
+        }
+    }
+    trace();
+    acc
+}
+
+/// λ ← `n` m-vecs of AES-128 keystream (key = seed[0..16], block `j` =
+/// `AES(IV ⊕ be32(j))` with IV = seed[16..32]), unpacked into `8·L`-byte
+/// slots and bit-sliced in place in `bytes` (`n·8L` bytes, any alignment,
+/// at least `n·m/2` rounded up to an AES block).
+#[inline(never)]
+fn derive_lambda<const L: usize>(seed: &[u8], m_bytes: usize, bytes: &mut [u8]) {
+    let mut key = [0u8; 16];
+    key.copy_from_slice(&seed[..16]);
+    let mut iv = [0u8; 16];
+    iv.copy_from_slice(&seed[16..LAMBDA_SEED_BYTES]);
+    let rk = aes128_key_schedule(&key);
+    let n = bytes.len() / (8 * L);
+    aes128_ctr(&rk, &iv, 0, &mut bytes[..(n * m_bytes).div_ceil(16) * 16]);
+    unpack_in_place::<L>(bytes, m_bytes, n);
+    for v in bytes.chunks_exact_mut(8 * L) {
+        let p = v.as_mut_ptr() as *mut [u64; L];
+        // SAFETY: the chunk is exactly `8·L` bytes; unaligned access.
+        unsafe { p.write_unaligned(to_bitsliced(&p.read_unaligned())) };
+    }
+}
+
+/// `acc ^= cell` into each of the `K` bins listed at `bp`, for `count`
+/// consecutive cells starting at `p`. Advances both cursors.
+#[inline(always)]
+unsafe fn walk<const K: usize, const L: usize>(
+    p: &mut *const [u64; L],
+    bp: &mut *const *mut [u64; L],
+    count: usize,
+) {
+    for _ in 0..count {
+        let cell = unsafe { **p };
+        for c in 0..K {
+            let b = unsafe { *(*bp).add(c) };
+            for l in 0..L {
+                unsafe { (*b)[l] ^= cell[l] };
+            }
+        }
+        *p = unsafe { (*p).add(1) };
+        *bp = unsafe { (*bp).add(K) };
+    }
+}
+
+/// `bin_ptrs[j][c] = &row_bins[c][s_c[j]]` for this instruction's mapping
+/// of the workspace (rebuilt by every `step` that walks rows).
+#[inline(never)]
+fn build_bin_ptrs<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    ws: &mut Workspace<N, K, L, KS>,
+) {
+    let rb = ws.row_bins.as_mut_ptr() as *mut [u64; L];
+    for j in 0..N {
+        for c in 0..K {
+            let v = ws.s[c][j] as usize & 15;
+            ws.bin_ptrs[j][c] = unsafe { rb.add(16 * c + v) };
+        }
+    }
+}
+
+/// Row `r` of the pass over `P`: bin the row's cells (columns `r..n`) by
+/// `s_c[j]` for every column `c`, then `PS[r][c] = Σ_v v·bins[v]`, with λ[r]
+/// folded into `PS[r][0]`.
+#[inline(always)]
+fn walk_row<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    epk: &[[u64; L]],
+    ws: &mut Workspace<N, K, L, KS>,
+    r: usize,
+) {
+    let p1 = epk.as_ptr();
+    // SAFETY: `epk` holds P1 (v(v+1)/2) ‖ P2 (v·o) ‖ P3 m-vecs; row r of P1
+    // starts after Σ_{i<r} (v−i) cells, row r−v of P3 after Σ_{i<r−v} (o−i).
+    let p2 = unsafe { p1.add(V * (V + 1) / 2) };
+    let p3 = unsafe { p2.add(V * O) };
+    // All bin accesses go through raw pointers derived from these, so the
+    // pointer table never aliases a live `&mut`.
+    let rb = ws.row_bins.as_mut_ptr() as *mut [u64; L];
+    unsafe { zero(rb as *mut u8, size_of::<[[[u64; L]; 16]; K]>()) };
+    // Columns r..n of row r: bin pointers for column j start at K·j.
+    let mut bp = unsafe { (ws.bin_ptrs.as_ptr() as *const *mut [u64; L]).add(K * r) };
+    if r < V {
+        let mut p1_ptr = unsafe { p1.add(r * V - r * r.saturating_sub(1) / 2) };
+        unsafe { walk::<K, L>(&mut p1_ptr, &mut bp, V - r) };
+        let mut p2_ptr = unsafe { p2.add(r * O) };
+        unsafe { walk::<K, L>(&mut p2_ptr, &mut bp, O) };
+    } else {
+        let q = r - V;
+        let mut p3_ptr = unsafe { p3.add(q * O - q * q.saturating_sub(1) / 2) };
+        unsafe { walk::<K, L>(&mut p3_ptr, &mut bp, N - r) };
+    }
+    let row = &mut ws.ps[r];
+    for c in 0..K {
+        // SAFETY: column c's 16 bins are contiguous at rb + 16c.
+        let bins = unsafe { &*(rb.add(16 * c) as *const [[u64; L]; 16]) };
+        multiply_bins(bins, &mut row[c]);
+    }
+    for l in 0..L {
+        row[0][l] ^= ws.lambda[r][l];
+    }
+}
+
+/// Position of bin value `v` in the `multiply_bins` chains: the `x⁻¹`
+/// chain's bins first (positions 0..8), then the `x` chain's (8..15), then
+/// bin 0, which is never read (15).
+const CHAIN_POS: [u8; 16] = {
+    let mut pos = [15u8; 16];
+    let mut i = 0;
+    while i < 8 {
+        pos[CHAIN_X_INV[i]] = i as u8;
+        i += 1;
+    }
+    let mut i = 0;
+    while i < 7 {
+        pos[CHAIN_X[i]] = 8 + i as u8;
+        i += 1;
+    }
+    pos
+};
+
+/// Counting-sort the rows by the chain position of `s_a[r]`, for every
+/// `a`: `groups[a]` lists the byte offsets of `PS[r]` for the bin consumed
+/// first by the chains, then the second, …; `starts[a][p]` is where the
+/// bin at chain position `p` begins.
+#[inline(never)]
+fn group_rows<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    ws: &mut Workspace<N, K, L, KS>,
+) {
+    for a in 0..K {
+        let mut count = [0u8; 17];
+        for r in 0..N {
+            count[CHAIN_POS[ws.s[a][r] as usize & 15] as usize + 1] += 1;
+        }
+        for p in 0..16 {
+            count[p + 1] += count[p];
+        }
+        ws.starts[a] = count;
+        let ps = ws.ps.as_ptr();
+        for r in 0..N {
+            let p = CHAIN_POS[ws.s[a][r] as usize & 15] as usize;
+            ws.groups[a][count[p] as usize] = unsafe { ps.add(r) } as *const u8;
+            count[p] += 1;
+        }
+    }
+}
+
+/// `acc ^= PS[r][COL]` for the rows `r` listed in `[*cur, end)`. Advances
+/// `cur` to `end`. `COL` is const so its offset is a load immediate.
+#[inline(always)]
+unsafe fn add_rows<const L: usize, const COL: usize>(
+    cur: &mut *const *const u8,
+    end: *const *const u8,
+    acc: &mut [u64; L],
+) {
+    while *cur < end {
+        let row = unsafe { &*((**cur).add(COL * 8 * L) as *const [u64; L]) };
+        for l in 0..L {
+            acc[l] ^= row[l];
+        }
+        *cur = unsafe { cur.add(1) };
+    }
+}
+
+/// One symmetric SPS slot `{A, C}` (`A ≤ C`).
+///
+/// The slot is `Σ_v v·bins[v]` for the bins that would collect `PS[r][C]`
+/// at `s_A[r]` and `PS[r][A]` at `s_C[r]`; bin `v` is exactly the rows of
+/// `A`'s group `v` (column `C`) plus `C`'s group `v` (column `A`). The
+/// groups are stored in chain order, so the two `multiply_bins` chains
+/// consume each bin straight into one register accumulator
+/// (`acc ← x⁻¹·acc + bin`, then `acc ← x·acc + bin`) and no bin is stored.
+#[inline(always)]
+unsafe fn sps_slot<
+    const N: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+    const A: usize,
+    const C: usize,
+>(
+    ws: &Workspace<N, K, L, KS>,
+) -> [u64; L] {
+    let (ga, gc) = (ws.groups[A].as_ptr(), ws.groups[C].as_ptr());
+    let (sa, sc) = (&ws.starts[A], &ws.starts[C]);
+    let (mut pa, mut pc) = (ga, gc);
+    let mut bin = |p: usize, acc: &mut [u64; L]| unsafe {
+        add_rows::<L, C>(&mut pa, ga.add(sa[p + 1] as usize), acc);
+        if A != C {
+            add_rows::<L, A>(&mut pc, gc.add(sc[p + 1] as usize), acc);
+        }
+    };
+    let mut x_inv = [0u64; L];
+    for p in 0..8 {
+        mul_x_inv(&mut x_inv);
+        bin(p, &mut x_inv);
+    }
+    let mut x = [0u64; L];
+    for p in 8..15 {
+        mul_x(&mut x);
+        bin(p, &mut x);
+    }
+    mul_x(&mut x);
+    for l in 0..L {
+        x_inv[l] ^= x[l];
+    }
+    x_inv
+}
+
+/// All `k(k+1)/2` symmetric SPS slots (slot `c(c+1)/2 + a`, `a ≤ c`), each
+/// monomorphised over its `(a, c)` so column offsets are immediates.
+#[inline(never)]
+fn sps_slots<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    ws: &mut Workspace<N, K, L, KS>,
+) {
+    macro_rules! slots {
+        ($($a:literal $c:literal),* $(,)?) => {$(
+            if $c < K {
+                ws.sym[$c * ($c + 1) / 2 + $a] =
+                    unsafe { sps_slot::<N, K, L, KS, $a, $c>(ws) };
+            }
+        )*};
+    }
+    slots!(
+        0 0,
+        0 1, 1 1,
+        0 2, 1 2, 2 2,
+        0 3, 1 3, 2 3, 3 3,
+        0 4, 1 4, 2 4, 3 4, 4 4,
+        0 5, 1 5, 2 5, 3 5, 4 5, 5 5,
+        0 6, 1 6, 2 6, 3 6, 4 6, 5 6, 6 6,
+        0 7, 1 7, 2 7, 3 7, 4 7, 5 7, 6 7, 7 7,
+        0 8, 1 8, 2 8, 3 8, 4 8, 5 8, 6 8, 7 8, 8 8,
+        0 9, 1 9, 2 9, 3 9, 4 9, 5 9, 6 9, 7 9, 8 9, 9 9,
+        0 10, 1 10, 2 10, 3 10, 4 10, 5 10, 6 10, 7 10, 8 10, 9 10, 10 10,
+    );
+    const { assert!(K <= 11, "sps_slots enumerates pairs for k ≤ 11") };
 }

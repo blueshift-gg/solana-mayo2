@@ -1,17 +1,25 @@
-//! Minimal AES-128 + AES-128-CTR (IV=0) PRG used by MAYO to expand the
-//! 16-byte `pk_seed` into the 101 376-byte `P1 ‖ P2` matrix block.
+//! Minimal AES-128 keystream generator used by MAYO twice: to expand the
+//! 16-byte `pk_seed` into the `P1 ‖ P2` matrix block (`PK_PRF`, once per
+//! key) and to derive the per-signature linear term λ (every verify).
 //!
-//! Standard FIPS-197 byte-oriented implementation — single forward
-//! S-box, on-the-fly key schedule, ten encrypt rounds. We only need
-//! encryption (CTR mode XORs the encrypted counter stream into the
-//! output, so the decrypt path is unused). The PK seed is *public*, so
-//! the implementation does not need to be constant-time.
+//! **T-table** ("fast") implementation: the FIPS-197 round
+//! `MixColumns ∘ SubBytes ∘ ShiftRows` is precomputed into four
+//! 256-entry u32 tables. Each round then needs just 16 table loads +
+//! 16 XORs to update the 4-u32 state (vs ~130 byte-ops in the
+//! S-box + xtime + scatter form). On SBF this drops per-block cost
+//! from ~5 k ops to ~550, a ~10× speedup over the byte-oriented
+//! reference.
 //!
-//! No T-tables: keeps the code small (~150 LOC + 256-byte S-box +
-//! 11-byte Rcon), and on SBF every memory load is a real op anyway — a
-//! 16-byte block costs the same with or without T-tables.
+//! Both keys are **public** (the pk seed is part of the public key; the λ
+//! seed is a hash of the message and salt), so the table-based form's
+//! data-dependent memory access pattern leaks nothing.
+//!
+//! Table size: 4 × 256 × 4 = 4 KiB of `.rodata`. The final round uses
+//! the S-box directly (no MixColumns) plus a single SBOX-only table to
+//! keep the body symmetric.
 
-/// AES forward S-box (FIPS-197 §5.1.1, Figure 7). 256 bytes.
+/// AES forward S-box (FIPS-197 §5.1.1, Figure 7). Used for the key
+/// schedule and the final encrypt round.
 const SBOX: [u8; 256] = [
     0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
     0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
@@ -38,136 +46,216 @@ const RCON: [u8; 11] = [
 ];
 
 /// `xtime(a) = a · x mod (x^8 + x^4 + x^3 + x + 1)` over GF(2^8).
-#[inline]
-fn xtime(a: u8) -> u8 {
+/// Used only for table construction (compile-time `const fn`).
+const fn xtime(a: u8) -> u8 {
     (a << 1) ^ ((((a as i8) >> 7) as u8) & 0x1b)
 }
 
-/// AES-128 expanded round-key schedule: 11 × 16 bytes = 176 bytes.
-pub type Aes128RoundKeys = [u8; 176];
+/// Build the four T-tables at compile time. `Te0[x] = [02·S[x], S[x],
+/// S[x], 03·S[x]]` as little-endian u32. `Te{k}` is the same table
+/// with the LE byte sequence rotated **right** by `k` positions —
+/// achieved on the u32 with `rotate_left(8 * k)` (since u32
+/// `rotate_left(8)` shifts the high LE byte off the top and wraps it
+/// to byte 0, which is a *right* rotation of the LE byte view). The
+/// per-column XOR `Te0[a] ^ Te1[b] ^ Te2[c] ^ Te3[d]` then lines up
+/// with the MixColumns coefficient pattern [2,1,1,3], [3,2,1,1],
+/// [1,3,2,1], [1,1,3,2].
+const fn build_te(rot: u32) -> [u32; 256] {
+    let mut t = [0u32; 256];
+    let mut x = 0usize;
+    while x < 256 {
+        let s = SBOX[x];
+        let s2 = xtime(s);
+        let s3 = s2 ^ s;
+        // Te0[x] LE bytes = [02·s, s, s, 03·s].
+        let te0: u32 = (s2 as u32) | ((s as u32) << 8) | ((s as u32) << 16) | ((s3 as u32) << 24);
+        t[x] = te0.rotate_left(8 * rot);
+        x += 1;
+    }
+    t
+}
+
+static TE0: [u32; 256] = build_te(0);
+static TE1: [u32; 256] = build_te(1);
+static TE2: [u32; 256] = build_te(2);
+static TE3: [u32; 256] = build_te(3);
+
+/// AES-128 expanded round-key schedule: 11 × 4 = 44 u32 words.
+/// Stored as u32s (each = one column) so the encrypt path can XOR a
+/// whole column with one op.
+pub type Aes128RoundKeys = [u32; 44];
 
 /// `KeyExpansion` (FIPS-197 §5.2) for AES-128.
 pub fn aes128_key_schedule(key: &[u8; 16]) -> Aes128RoundKeys {
-    let mut rk = [0u8; 176];
-    rk[..16].copy_from_slice(key);
-    let mut i = 16usize;
-    while i < 176 {
-        let mut t = [rk[i - 4], rk[i - 3], rk[i - 2], rk[i - 1]];
-        if i.is_multiple_of(16) {
-            // RotWord + SubWord + Rcon
-            let tmp = t[0];
-            t[0] = SBOX[t[1] as usize] ^ RCON[i / 16];
-            t[1] = SBOX[t[2] as usize];
-            t[2] = SBOX[t[3] as usize];
-            t[3] = SBOX[tmp as usize];
+    let mut rk = [0u32; 44];
+    // Initial 4 columns = the raw key, big-endian columns to match the
+    // T-table layout (which expects column = u32 with byte 0 = row 0).
+    for c in 0..4 {
+        rk[c] = u32::from_le_bytes([key[c * 4], key[c * 4 + 1], key[c * 4 + 2], key[c * 4 + 3]]);
+    }
+    for i in 4..44 {
+        let mut t = rk[i - 1];
+        if i.is_multiple_of(4) {
+            // RotWord (rotate bytes left by 1) + SubWord + XOR Rcon.
+            // With little-endian u32 columns, "rotate bytes left by 1"
+            // means byte_3 → byte_2 → byte_1 → byte_0 → byte_3, i.e.
+            // shift the u32 right by 8 (and wrap top byte to bottom).
+            t = t.rotate_right(8);
+            let b0 = SBOX[(t & 0xFF) as usize];
+            let b1 = SBOX[((t >> 8) & 0xFF) as usize];
+            let b2 = SBOX[((t >> 16) & 0xFF) as usize];
+            let b3 = SBOX[((t >> 24) & 0xFF) as usize];
+            t = (b0 as u32) | ((b1 as u32) << 8) | ((b2 as u32) << 16) | ((b3 as u32) << 24);
+            t ^= RCON[i / 4] as u32;
         }
-        rk[i] = rk[i - 16] ^ t[0];
-        rk[i + 1] = rk[i - 15] ^ t[1];
-        rk[i + 2] = rk[i - 14] ^ t[2];
-        rk[i + 3] = rk[i - 13] ^ t[3];
-        i += 4;
+        rk[i] = rk[i - 4] ^ t;
     }
     rk
 }
 
-#[inline]
-fn add_round_key(state: &mut [u8; 16], rk: &[u8]) {
-    for i in 0..16 {
-        state[i] ^= rk[i];
-    }
-}
-
-#[inline]
-fn sub_bytes(state: &mut [u8; 16]) {
-    for b in state.iter_mut() {
-        *b = SBOX[*b as usize];
-    }
-}
-
-/// AES `ShiftRows`: rotate row `r` left by `r` positions. State is in
-/// column-major order (FIPS-197 §3.4): `state[r + 4·c]`.
-#[inline]
-fn shift_rows(s: &mut [u8; 16]) {
-    // row 1: rotate by 1
-    let t = s[1];
-    s[1] = s[5];
-    s[5] = s[9];
-    s[9] = s[13];
-    s[13] = t;
-    // row 2: rotate by 2 (swap pairs)
-    s.swap(2, 10);
-    s.swap(6, 14);
-    // row 3: rotate by 3 (= rotate right by 1)
-    let t = s[15];
-    s[15] = s[11];
-    s[11] = s[7];
-    s[7] = s[3];
-    s[3] = t;
-}
-
-/// AES `MixColumns`: each column gets multiplied by the MDS matrix
-/// (FIPS-197 §5.1.3). Uses the standard "xtime + XOR" formulation.
-#[inline]
-fn mix_columns(s: &mut [u8; 16]) {
-    let mut c = 0;
-    while c < 16 {
-        let a0 = s[c];
-        let a1 = s[c + 1];
-        let a2 = s[c + 2];
-        let a3 = s[c + 3];
-        let t = a0 ^ a1 ^ a2 ^ a3;
-        let x0 = xtime(a0 ^ a1);
-        let x1 = xtime(a1 ^ a2);
-        let x2 = xtime(a2 ^ a3);
-        let x3 = xtime(a3 ^ a0);
-        s[c] = a0 ^ x0 ^ t;
-        s[c + 1] = a1 ^ x1 ^ t;
-        s[c + 2] = a2 ^ x2 ^ t;
-        s[c + 3] = a3 ^ x3 ^ t;
-        c += 4;
-    }
-}
-
-/// AES-128 encrypt one 16-byte block in place.
-pub fn aes128_encrypt_block(block: &mut [u8; 16], rk: &Aes128RoundKeys) {
-    add_round_key(block, &rk[0..16]);
-    for round in 1..10 {
-        sub_bytes(block);
-        shift_rows(block);
-        mix_columns(block);
-        add_round_key(block, &rk[round * 16..(round + 1) * 16]);
-    }
-    sub_bytes(block);
-    shift_rows(block);
-    add_round_key(block, &rk[160..176]);
-}
-
-/// AES-128-CTR (IV = 0, big-endian 128-bit counter starting at 0) into
-/// `out`. `out.len()` must be a multiple of 16 (matches MAYO's usage:
-/// the only call site requests P1_BYTES + P2_BYTES = 101 376 bytes,
-/// exactly 6336 blocks).
+/// AES-128 encrypt one 16-byte block in place, T-table accelerated.
 ///
-/// MAYO's `PK_PRF` uses the BearSSL/PQClean convention: the 128-bit IV is
-/// laid out as 16 bytes in memory and incremented as a big-endian
-/// integer treating the *whole* IV (not just a 32-bit suffix) as the
-/// counter. Starting from all-zero IV, the first 6336 increments only
-/// affect the trailing 4 bytes, so a 32-bit BE counter suffices for the
-/// MAYO-2 expansion (and we assert against overflow).
-pub fn aes128_ctr_zero_iv(rk: &Aes128RoundKeys, out: &mut [u8]) {
+/// Thin wrapper around [`aes128_encrypt_columns`] that handles the
+/// byte-array packing for the unit tests / non-CTR callers. The hot
+/// CTR path uses `aes128_encrypt_columns` directly to skip the
+/// per-block byte-array round-trip.
+#[allow(dead_code)]
+#[inline]
+pub fn aes128_encrypt_block(block: &mut [u8; 16], rk: &Aes128RoundKeys) {
+    let s0 = u32::from_le_bytes([block[0], block[1], block[2], block[3]]);
+    let s1 = u32::from_le_bytes([block[4], block[5], block[6], block[7]]);
+    let s2 = u32::from_le_bytes([block[8], block[9], block[10], block[11]]);
+    let s3 = u32::from_le_bytes([block[12], block[13], block[14], block[15]]);
+    let [o0, o1, o2, o3] = aes128_encrypt_columns([s0, s1, s2, s3], rk);
+    block[0..4].copy_from_slice(&o0.to_le_bytes());
+    block[4..8].copy_from_slice(&o1.to_le_bytes());
+    block[8..12].copy_from_slice(&o2.to_le_bytes());
+    block[12..16].copy_from_slice(&o3.to_le_bytes());
+}
+
+/// Same as [`aes128_encrypt_block`] but operating on already-unpacked
+/// u32 columns, returning columns. Lets `aes128_ctr_zero_iv` skip the
+/// per-block 16-byte block scratch entirely (just build the counter
+/// columns inline, encrypt, write 4 × u32 to output).
+#[inline]
+pub fn aes128_encrypt_columns(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
+    let [mut s0, mut s1, mut s2, mut s3] = cols;
+
+    // Initial AddRoundKey.
+    s0 ^= rk[0];
+    s1 ^= rk[1];
+    s2 ^= rk[2];
+    s3 ^= rk[3];
+
+    // 9 main rounds with full T-table updates. The byte extracts
+    // (`s & 0xFF`, `(s >> 8) & 0xFF`, ...) are 4 bytes per column ×
+    // 4 columns × 9 rounds = 144 byte extracts; combined with the 36
+    // T-table loads / RK XORs per round (×9 = 324 ops), the body
+    // weighs ~1 k ops per block — vs ~5 k for the byte-oriented form.
+    //
+    // SAFETY: every byte index is `value & 0xFF` (0..256) and TE0..TE3
+    // have exactly 256 entries; `rk` indices are compile-time literals
+    // 0..43 (< 44 = rk.len()). All accesses are statically in bounds.
+    macro_rules! te {
+        ($t:ident, $b:expr) => {
+            unsafe { *$t.get_unchecked(($b) as usize) }
+        };
+    }
+    macro_rules! round {
+        ($r:literal) => {{
+            let t0 = te!(TE0, s0 & 0xFF)
+                ^ te!(TE1, (s1 >> 8) & 0xFF)
+                ^ te!(TE2, (s2 >> 16) & 0xFF)
+                ^ te!(TE3, (s3 >> 24) & 0xFF)
+                ^ unsafe { *rk.get_unchecked($r * 4) };
+            let t1 = te!(TE0, s1 & 0xFF)
+                ^ te!(TE1, (s2 >> 8) & 0xFF)
+                ^ te!(TE2, (s3 >> 16) & 0xFF)
+                ^ te!(TE3, (s0 >> 24) & 0xFF)
+                ^ unsafe { *rk.get_unchecked($r * 4 + 1) };
+            let t2 = te!(TE0, s2 & 0xFF)
+                ^ te!(TE1, (s3 >> 8) & 0xFF)
+                ^ te!(TE2, (s0 >> 16) & 0xFF)
+                ^ te!(TE3, (s1 >> 24) & 0xFF)
+                ^ unsafe { *rk.get_unchecked($r * 4 + 2) };
+            let t3 = te!(TE0, s3 & 0xFF)
+                ^ te!(TE1, (s0 >> 8) & 0xFF)
+                ^ te!(TE2, (s1 >> 16) & 0xFF)
+                ^ te!(TE3, (s2 >> 24) & 0xFF)
+                ^ unsafe { *rk.get_unchecked($r * 4 + 3) };
+            s0 = t0;
+            s1 = t1;
+            s2 = t2;
+            s3 = t3;
+        }};
+    }
+    round!(1);
+    round!(2);
+    round!(3);
+    round!(4);
+    round!(5);
+    round!(6);
+    round!(7);
+    round!(8);
+    round!(9);
+
+    // Final round: SubBytes + ShiftRows + AddRoundKey (no MixColumns).
+    // Same get_unchecked rationale as the main loop.
+    macro_rules! sb {
+        ($w:expr) => {
+            unsafe { *SBOX.get_unchecked(($w & 0xFF) as usize) as u32 }
+        };
+        ($w:expr, $sh:literal) => {
+            unsafe { *SBOX.get_unchecked((($w >> $sh) & 0xFF) as usize) as u32 }
+        };
+    }
+    let f0 = sb!(s0) | (sb!(s1, 8) << 8) | (sb!(s2, 16) << 16) | (sb!(s3, 24) << 24);
+    let f1 = sb!(s1) | (sb!(s2, 8) << 8) | (sb!(s3, 16) << 16) | (sb!(s0, 24) << 24);
+    let f2 = sb!(s2) | (sb!(s3, 8) << 8) | (sb!(s0, 16) << 16) | (sb!(s1, 24) << 24);
+    let f3 = sb!(s3) | (sb!(s0, 8) << 8) | (sb!(s1, 16) << 16) | (sb!(s2, 24) << 24);
+    [
+        f0 ^ unsafe { *rk.get_unchecked(40) },
+        f1 ^ unsafe { *rk.get_unchecked(41) },
+        f2 ^ unsafe { *rk.get_unchecked(42) },
+        f3 ^ unsafe { *rk.get_unchecked(43) },
+    ]
+}
+
+/// AES-128 keystream into `out` (a whole number of 16-byte blocks): block
+/// `i` is `AES(key, iv ⊕ (0^96 ‖ be32(first_block + i)))`.
+///
+/// This one shape covers both of MAYO's AES uses:
+/// - `PK_PRF` (`P1 ‖ P2` expansion) is AES-128-CTR with a zero IV and a
+///   big-endian 32-bit counter in bytes 12..16; with `iv = 0` the XOR is
+///   just that counter, and `first_block` lets the expansion resume at any
+///   block boundary (registration is split across instructions);
+/// - λ (`derive_lambda` in `mayo.c`) is AES-128-ECB over `iv` with the
+///   block index XORed big-endian into bytes 12..16.
+///
+/// No per-block scratch: the four input columns are built inline and the
+/// four output columns written straight to `out`.
+pub fn aes128_ctr(rk: &Aes128RoundKeys, iv: &[u8; 16], first_block: u32, out: &mut [u8]) {
     debug_assert!(out.len().is_multiple_of(16));
     let blocks = out.len() / 16;
-    debug_assert!(blocks <= u32::MAX as usize);
+    let c0 = u32::from_le_bytes([iv[0], iv[1], iv[2], iv[3]]);
+    let c1 = u32::from_le_bytes([iv[4], iv[5], iv[6], iv[7]]);
+    let c2 = u32::from_le_bytes([iv[8], iv[9], iv[10], iv[11]]);
+    let c3 = u32::from_le_bytes([iv[12], iv[13], iv[14], iv[15]]);
+    let out_ptr = out.as_mut_ptr();
     for i in 0..blocks {
-        let mut block = [0u8; 16];
-        // 32-bit big-endian counter in the last 4 bytes; first 12 bytes
-        // stay zero (the IV) — matches PQClean's `br_enc32be(iv + 12, ctr)`.
-        let ctr = i as u32;
-        block[12] = (ctr >> 24) as u8;
-        block[13] = (ctr >> 16) as u8;
-        block[14] = (ctr >> 8) as u8;
-        block[15] = ctr as u8;
-        aes128_encrypt_block(&mut block, rk);
-        out[i * 16..(i + 1) * 16].copy_from_slice(&block);
+        // Bytes 12..16 hold the counter big-endian; in the little-endian
+        // column view that is the byte-swapped counter.
+        let ctr = first_block.wrapping_add(i as u32);
+        let [o0, o1, o2, o3] = aes128_encrypt_columns([c0, c1, c2, c3 ^ ctr.swap_bytes()], rk);
+        // SAFETY: out.len() == blocks * 16, so the 16-byte slot at offset
+        // i * 16 is in bounds; unaligned writes because `out` is bytes.
+        unsafe {
+            let dst = out_ptr.add(i * 16) as *mut u32;
+            dst.write_unaligned(o0);
+            dst.add(1).write_unaligned(o1);
+            dst.add(2).write_unaligned(o2);
+            dst.add(3).write_unaligned(o3);
+        }
     }
 }
 
@@ -175,8 +263,8 @@ pub fn aes128_ctr_zero_iv(rk: &Aes128RoundKeys, out: &mut [u8]) {
 mod tests {
     use super::*;
 
-    /// FIPS-197 Appendix A.1 worked example: key=00…0F → schedule[16..20]
-    /// = D6 AA 74 FD.
+    /// FIPS-197 Appendix A.1 worked example: key=00…0F → schedule word[4]
+    /// = D6 AA 74 FD (the first 4 bytes of column 4).
     #[test]
     fn key_schedule_fips_appendix_a1() {
         let key = [
@@ -184,7 +272,10 @@ mod tests {
             0x0e, 0x0f,
         ];
         let rk = aes128_key_schedule(&key);
-        assert_eq!(&rk[16..20], &[0xd6, 0xaa, 0x74, 0xfd]);
+        // rk[4] holds bytes 16..20 of the byte-oriented schedule, as a
+        // little-endian u32. So the low byte is byte 16 (= 0xd6), etc.
+        let bytes = rk[4].to_le_bytes();
+        assert_eq!(bytes, [0xd6, 0xaa, 0x74, 0xfd]);
     }
 
     /// FIPS-197 Appendix B / C.1 — AES-128 known answer.
