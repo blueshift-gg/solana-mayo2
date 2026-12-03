@@ -460,12 +460,49 @@ fn row_frame<
             ps[0][l] ^= lam[l];
         }
 
-        // Symmetric SPS fan: slot {a, c} (a ≤ c, slot c(c+1)/2 + a) gets
-        // PS[r][c] in bin s_a[r] and, off the diagonal, PS[r][a] in bin
-        // s_c[r].
+        sps_fan::<N, K, L, KS>(ctx.s, r, &ps, slots);
+    }
+}
+
+/// Symmetric SPS fan for row `r`: slot `{a, c}` (`a ≤ c`, slot
+/// `c(c+1)/2 + a`) gets `PS[r][c]` in bin `s_a[r]` and, off the diagonal,
+/// `PS[r][a]` in bin `s_c[r]`. On SBF this is `asm/sps_fan.s` (k = 5).
+#[inline(always)]
+fn sps_fan<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    s: &[[u8; N]; K],
+    r: usize,
+    ps: &[[u64; L]; K],
+    slots: &[*mut [u64; L]; KS],
+) {
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    {
+        unsafe extern "C" {
+            fn mayo_sps_fan(ps: *const u64, slots: *const *mut [u64; 4], off: *const u64);
+        }
+        const {
+            assert!(
+                K == 5 && L == 4 && KS == 15,
+                "asm/sps_fan.s is generated for k = 5"
+            )
+        };
+        let mut off = [0u64; K];
+        for a in 0..K {
+            off[a] = (s[a][r] as u64 & 15) * (8 * L as u64);
+        }
+        // SAFETY: slots point at 16-bin sets; offsets select one bin each.
+        unsafe {
+            mayo_sps_fan(
+                ps.as_ptr() as *const u64,
+                slots.as_ptr() as *const *mut [u64; 4],
+                off.as_ptr(),
+            )
+        };
+    }
+    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+    {
         let mut off = [0usize; K];
         for a in 0..K {
-            off[a] = ctx.s[a][r] as usize & 15;
+            off[a] = s[a][r] as usize & 15;
         }
         let mut slot = 0;
         for c in 0..K {
