@@ -4,10 +4,9 @@
 
   `schedule` is `src/gf16.rs::schedule` (the body of `multiply_bins`:
   the `x⁻¹` chain `CHAIN_X_INV` run to completion, then the `x` chain
-  `CHAIN_X`, joined as `a + x·b`) transcribed step for step, generic over the limb-slice type exactly as
-  the Rust is generic over `W`: `x` is the limb-wise XOR, `ld v` loads
-  bin `v`, and `mx` / `mxi` are the unary scalings by `x` / `x⁻¹`
-  (`plane_mul_x{,_inv}` for `W = 4`, `lane_mul_x{,_inv}` for `W = 1`).
+  `CHAIN_X`, joined as `a + x·b`) transcribed step for step, generic over
+  the vector type: `x` is the limb-wise XOR, `ld v` loads bin `v`, and
+  `mx` / `mxi` are the unary scalings by `x` / `x⁻¹` (`plane_mul_x{,_inv}`).
   Each bin is read exactly once.
 
   Scalar theorem (`multiplyBins_correct`): over GF(16),
@@ -19,28 +18,21 @@
   every `b` is a sum of one-hot sets (induction over `truncBins k b`, the
   first `k` bins of `b`).
 
-  Vector theorems (`multiplyBins_planes`, `multiplyBins_mvec5`): Rust runs
-  the schedule once on the four planes and, for `L = 5`, once more on the
-  lane limb (the two never interact). Coefficient `i` of each output is
-  the scalar schedule applied to the bins' coefficient `i`, because
-  `BitSlice.lean` shows every step acts coefficient-wise (bit-slicing is
-  lane-wise independent) — `schedule_map` transfers that through all 14
-  steps. Together: coefficient `i` of `multiply_bins(bins)` is
-  `Σ_v v · bins[v][i]`, for every `i < 64` (`L = 4`) / `i < 80` (`L = 5`).
+  Vector theorem (`multiplyBins_planes`): coefficient `i` of the output on
+  the four planes is the scalar schedule applied to the bins' coefficient
+  `i`, because `BitSlice.lean` shows every step acts coefficient-wise
+  (bit-slicing is lane-wise independent) — `schedule_map` transfers that
+  through all 14 steps. So coefficient `i` of `multiply_bins(bins)` is
+  `Σ_v v · bins[v][i]` for every `i < 64`.
 
   Chain accumulator from zero (`chainAcc_eq_schedule`, `chainAcc_correct`,
-  `chainAcc_planes`, `chainAcc_mvec5`): `src/verify.rs::sps_slot` never
-  stores bins. It starts `acc = 0` and for each `v` of `CHAIN_X_INV` does
+  `chainAcc_planes`): `src/verify.rs::sps_slot` never stores bins. It
+  starts `acc = 0` and for each `v` of `CHAIN_X_INV` does
   `acc = x⁻¹·acc; acc ^= bin_v`, then a fresh `acc = 0` over `CHAIN_X`
   with `x·`, and returns `x_inv_acc ^ x·x_acc`. Since `x⁻¹·0 = x·0 = 0`
   and XOR is commutative, this equals `schedule` for ANY vector type with
   those properties — proved once generically, then instantiated for GF(16)
-  scalars, the `L = 4` planes and the full `L = 5` m-vec (`mul_x` /
-  `mul_x_inv` on all five limbs), so it too is `Σ_v v·bin_v` coefficient-wise.
-
-  MAYO-3 (`L = 7`, three lane limbs): `multiplyBins_mvec7`,
-  `chainAcc_mvec7` (all 108 coefficients), and zero padding is preserved
-  (`schedule_invariant`, `multiplyBins7_padZero`, `chainAcc_mvec7_padZero`).
+  scalars and the four planes, so it too is `Σ_v v·bin_v` coefficient-wise.
 -/
 
 import Mayo.GF16
@@ -162,39 +154,16 @@ theorem multiplyBins_correct (b : Fin 16 → GF16) : scalarSched b = dot16 b := 
 -- Vector form: the Rust bit-sliced steps, coefficient by coefficient
 -- ============================================================================
 
-/-- `multiply_bins::<4>` (MAYO-2): `schedule::<4>` over the planes. -/
+/-- `multiply_bins` (MAYO-2, four planes): `schedule` over the planes. -/
 def multiplyBins4 (bins : Fin 16 → Planes) : Planes :=
   schedule Planes.xor Planes.mulX Planes.mulXInv bins
 
-/-- `schedule::<1>` over the lane limb (`lane_mul_x`, `lane_mul_x_inv`). -/
-def laneSched (hs : Fin 16 → BitVec 64) : BitVec 64 :=
-  schedule (· ^^^ ·) laneMulX laneMulXInv hs
-
-/-- `multiply_bins::<5>` (MAYO-1): planes pass, then the separate lane pass. -/
-def multiplyBins5 (bins : Fin 16 → MVec5) : MVec5 :=
-  ⟨multiplyBins4 (fun v => (bins v).planes), laneSched (fun v => (bins v).h)⟩
-
-/-- `L = 4`: coefficient `i` of the output is `Σ_v v · bins[v][i]`. -/
+/-- Coefficient `i` of the output is `Σ_v v · bins[v][i]`. -/
 theorem multiplyBins_planes (bins : Fin 16 → Planes) (i : Nat) :
     (multiplyBins4 bins).coeff i = dot16 (fun v => (bins v).coeff i) := by
   rw [multiplyBins4, schedule_map _ _ _ (fun P => P.coeff i)
     (fun a b => Planes.coeff_xor a b i) (fun a => Planes.coeff_mulX a i)
     (fun a => Planes.coeff_mulXInv a i), multiplyBins_correct]
-
-/-- The lane pass: coefficient `64 + j` (`j < 16`) is `Σ_v v · bins[v][64 + j]`. -/
-theorem laneSched_correct (hs : Fin 16 → BitVec 64) (j : Nat) (hj : j < 16) :
-    laneCoeff (laneSched hs) j = dot16 (fun v => laneCoeff (hs v) j) := by
-  rw [laneSched, schedule_map _ _ _ (fun h => laneCoeff h j)
-    (fun a b => laneCoeff_xor a b j) (fun a => laneCoeff_laneMulX a j hj)
-    (fun a => laneCoeff_laneMulXInv a j hj), multiplyBins_correct]
-
-/-- `L = 5`: coefficient `i < 80` of the output is `Σ_v v · bins[v][i]`. -/
-theorem multiplyBins_mvec5 (bins : Fin 16 → MVec5) (i : Nat) (hi : i < 80) :
-    (multiplyBins5 bins).coeff i = dot16 (fun v => (bins v).coeff i) := by
-  unfold multiplyBins5 MVec5.coeff
-  by_cases h : i < 64
-  · simp only [h, if_true]; exact multiplyBins_planes _ i
-  · simp only [h, if_false]; exact laneSched_correct _ (i - 64) (by omega)
 
 -- ============================================================================
 -- Chain accumulator from zero (`src/verify.rs::sps_slot`)
@@ -237,126 +206,12 @@ theorem mulXInv_zero : mulXInv zero = zero := by
   simp only [mulXInv, zero]; congr <;> bv_decide
 end Planes
 
-/-- `L = 4` `sps_slot`: coefficient `i` is `Σ_v v · bin_v[i]`. -/
+/-- `sps_slot` on the planes: coefficient `i` is `Σ_v v · bin_v[i]`. -/
 theorem chainAcc_planes (bin : Fin 16 → Planes) (i : Nat) :
     (chainAcc Planes.xor Planes.mulX Planes.mulXInv Planes.zero bin).coeff i =
       dot16 (fun v => (bin v).coeff i) := by
   rw [chainAcc_eq_schedule _ _ _ _ Planes.xor_comm Planes.zero_xor Planes.mulX_zero
     Planes.mulXInv_zero]
   exact multiplyBins_planes bin i
-
-namespace MVec5
-/-- `gf16::mul_x::<5>`: `plane_mul_x` on limbs 0..3, `lane_mul_x` on limb 4. -/
-def mulX (v : MVec5) : MVec5 := ⟨v.planes.mulX, laneMulX v.h⟩
-/-- `gf16::mul_x_inv::<5>`. -/
-def mulXInv (v : MVec5) : MVec5 := ⟨v.planes.mulXInv, laneMulXInv v.h⟩
-def zero : MVec5 := ⟨Planes.zero, 0⟩
-
-theorem coeff_mulX (v : MVec5) (i : Nat) (hi : i < 80) : (mulX v).coeff i = 2 * v.coeff i := by
-  unfold coeff mulX
-  split
-  · exact Planes.coeff_mulX _ _
-  · exact laneCoeff_laneMulX _ _ (by omega)
-
-theorem coeff_mulXInv (v : MVec5) (i : Nat) (hi : i < 80) :
-    (mulXInv v).coeff i = 9 * v.coeff i := by
-  unfold coeff mulXInv
-  split
-  · exact Planes.coeff_mulXInv _ _
-  · exact laneCoeff_laneMulXInv _ _ (by omega)
-
-theorem xor_comm (a b : MVec5) : xor a b = xor b a := by
-  simp only [xor, Planes.xor_comm, BitVec.xor_comm]
-theorem zero_xor (a : MVec5) : xor zero a = a := by
-  cases a; simp only [xor, zero, Planes.zero_xor]; congr; bv_decide
-theorem mulX_zero : mulX zero = zero := by
-  simp only [mulX, zero, Planes.mulX_zero, laneMulX]; congr 1
-theorem mulXInv_zero : mulXInv zero = zero := by
-  simp only [mulXInv, zero, Planes.mulXInv_zero, laneMulXInv]; congr 1
-end MVec5
-
-/-- `L = 5` `sps_slot` (whole-m-vec `mul_x` / `mul_x_inv`): coefficient
-    `i < 80` is `Σ_v v · bin_v[i]`. -/
-theorem chainAcc_mvec5 (bin : Fin 16 → MVec5) (i : Nat) (hi : i < 80) :
-    (chainAcc MVec5.xor MVec5.mulX MVec5.mulXInv MVec5.zero bin).coeff i =
-      dot16 (fun v => (bin v).coeff i) := by
-  rw [chainAcc_eq_schedule _ _ _ _ MVec5.xor_comm MVec5.zero_xor MVec5.mulX_zero
-    MVec5.mulXInv_zero]
-  rw [schedule_map _ _ _ (fun P => P.coeff i) (fun a b => MVec5.coeff_xor a b i)
-    (fun a => MVec5.coeff_mulX a i hi) (fun a => MVec5.coeff_mulXInv a i hi),
-    multiplyBins_correct]
-
--- ============================================================================
--- MAYO-3 (L = 7): three lane limbs, zero padding
--- ============================================================================
-
-/-- `multiply_bins::<7>`: the planes pass, then one `lane_pass` per lane limb 4..6. -/
-def multiplyBins7 (bins : Fin 16 → MVec7) : MVec7 :=
-  ⟨multiplyBins4 (fun v => (bins v).planes), laneSched (fun v => (bins v).h4),
-    laneSched (fun v => (bins v).h5), laneSched (fun v => (bins v).h6)⟩
-
-/-- `L = 7`: coefficient `i < 108` of the output is `Σ_v v · bins[v][i]`. -/
-theorem multiplyBins_mvec7 (bins : Fin 16 → MVec7) (i : Nat) (hi : i < 108) :
-    (multiplyBins7 bins).coeff i = dot16 (fun v => (bins v).coeff i) := by
-  unfold multiplyBins7 MVec7.coeff
-  by_cases a : i < 64
-  · simp only [a, if_true]; exact multiplyBins_planes _ i
-  by_cases b : i < 80
-  · simp only [a, b, if_true, if_false]; exact laneSched_correct _ _ (by omega)
-  by_cases c : i < 96
-  · simp only [a, b, c, if_true, if_false]; exact laneSched_correct _ _ (by omega)
-  · simp only [a, b, c, if_false]; exact laneSched_correct _ _ (by omega)
-
-/-- Any predicate closed under the schedule's three operations and true of
-    every bin holds of the schedule's output. -/
-theorem schedule_invariant {α : Type} (x : α → α → α) (mx mxi : α → α) (P : α → Prop)
-    (hx : ∀ a b, P a → P b → P (x a b)) (hmx : ∀ a, P a → P (mx a))
-    (hmxi : ∀ a, P a → P (mxi a)) (ld : Fin 16 → α) (hld : ∀ v, P (ld v)) :
-    P (schedule x mx mxi ld) := by
-  simp only [schedule, List.foldl]
-  repeat (first | apply hx | apply hmx | apply hmxi | apply hld)
-
-/-- Zero padding in every bin ⇒ zero padding in the `multiply_bins::<7>` output. -/
-theorem multiplyBins7_padZero (bins : Fin 16 → MVec7) (h : ∀ v, (bins v).padZero) :
-    (multiplyBins7 bins).padZero := by
-  unfold multiplyBins7 MVec7.padZero laneSched
-  rw [laneMask12_eq.1]
-  exact schedule_invariant _ _ _ (fun a => a &&& ~~~rep16 0x0FFF = 0)
-    (fun a b ha hb => xor_pad _ a b ha hb) (fun a ha => laneMulX_pad _ a ha)
-    (fun a ha => laneMulXInv_pad _ a ha) _ (fun v => by
-      have := h v; unfold MVec7.padZero at this; rw [laneMask12_eq.1] at this; exact this)
-
-namespace MVec7
-def zero : MVec7 := ⟨Planes.zero, 0, 0, 0⟩
-theorem xor_comm (a b : MVec7) : xor a b = xor b a := by
-  simp only [xor, Planes.xor_comm, BitVec.xor_comm]
-theorem zero_xor (a : MVec7) : xor zero a = a := by
-  cases a; simp only [xor, zero, Planes.zero_xor]; congr <;> bv_decide
-theorem mulX_zero : mulX zero = zero := by
-  simp only [mulX, zero, Planes.mulX_zero, laneMulX]; congr 1
-theorem mulXInv_zero : mulXInv zero = zero := by
-  simp only [mulXInv, zero, Planes.mulXInv_zero, laneMulXInv]; congr 1
-theorem padZero_zero : zero.padZero := by
-  simp only [padZero, zero, laneMask12]; bv_decide
-end MVec7
-
-/-- `L = 7` `sps_slot` (whole-m-vec `mul_x` / `mul_x_inv` on all 7 limbs):
-    coefficient `i < 108` is `Σ_v v · bin_v[i]`. -/
-theorem chainAcc_mvec7 (bin : Fin 16 → MVec7) (i : Nat) (hi : i < 108) :
-    (chainAcc MVec7.xor MVec7.mulX MVec7.mulXInv MVec7.zero bin).coeff i =
-      dot16 (fun v => (bin v).coeff i) := by
-  rw [chainAcc_eq_schedule _ _ _ _ MVec7.xor_comm MVec7.zero_xor MVec7.mulX_zero
-    MVec7.mulXInv_zero]
-  rw [schedule_map _ _ _ (fun P => P.coeff i) (fun a b => MVec7.coeff_xor a b i)
-    (fun a => MVec7.coeff_mulX a i hi) (fun a => MVec7.coeff_mulXInv a i hi),
-    multiplyBins_correct]
-
-/-- …and its output keeps zero padding when every bin does. -/
-theorem chainAcc_mvec7_padZero (bin : Fin 16 → MVec7) (h : ∀ v, (bin v).padZero) :
-    (chainAcc MVec7.xor MVec7.mulX MVec7.mulXInv MVec7.zero bin).padZero := by
-  rw [chainAcc_eq_schedule _ _ _ _ MVec7.xor_comm MVec7.zero_xor MVec7.mulX_zero
-    MVec7.mulXInv_zero]
-  exact schedule_invariant _ _ _ MVec7.padZero MVec7.padZero_xor MVec7.padZero_mulX
-    MVec7.padZero_mulXInv _ h
 
 end Mayo

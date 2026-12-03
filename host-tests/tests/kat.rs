@@ -1,11 +1,11 @@
-//! KAT host tests: every MAYO-1 / MAYO-2 / MAYO-3 (Round 3) NIST KAT vector must
+//! KAT host tests: every MAYO-2 (Round 3) NIST KAT vector must
 //! verify against its official compact public key, and single-bit tampers
 //! of message, `s`, salt or key must be rejected. Exercises every layer of
 //! the verifier: AES-CTR `ExpandPK`, SHAKE256 target + λ seed, the λ AES
 //! keystream, signature decode, the fused P-walk, and the whipped
 //! `compute_rhs`.
 
-use host_tests::{mayo1_kats, mayo2_kats, mayo3_kats};
+use host_tests::mayo2_kats;
 
 macro_rules! kat_suite {
     ($m:ident, $kats:ident, $Pk:ident, $Sig:ident) => {
@@ -70,6 +70,4 @@ macro_rules! kat_suite {
     };
 }
 
-kat_suite!(mayo1, mayo1_kats, Mayo1Pubkey, Mayo1Signature);
 kat_suite!(mayo2, mayo2_kats, Mayo2Pubkey, Mayo2Signature);
-kat_suite!(mayo3, mayo3_kats, Mayo3Pubkey, Mayo3Signature);

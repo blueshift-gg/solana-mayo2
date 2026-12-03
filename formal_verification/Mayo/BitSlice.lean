@@ -1,20 +1,13 @@
 /-
-  Mayo.BitSlice — the bit-sliced m-vec layout of `src/gf16.rs`.
+  Mayo.BitSlice — the bit-sliced m-vec layout of `src/gf16.rs` (MAYO-2).
 
-  An m-vec of `m` GF(16) coefficients lives in `L = m/16` u64 limbs:
-
-  * limbs 0..3 are four 64-bit **planes** for coefficients 0..63 —
-    bit `i` of limb `b` is bit `b` of coefficient `i`;
-  * limbs 4..L are **lane limbs**: lane limb `q` holds coefficients
-    `64 + 16(q-4) + i` — bit `16·b + i` is bit `b` of that coefficient
-    (lane `b` = bits `16b .. 16b+15`). MAYO-1 (m = 80, L = 5) has one full
-    lane limb; MAYO-3 (m = 108, L = 7) has three, the last using lane bits
-    0..11 (bits 12..15 of each lane are zero padding).
+  MAYO-2 has m = 64, so an m-vec is exactly four u64 **planes**
+  (`L = 4`): bit `i` of limb `b` is bit `b` of coefficient `i`.
 
   What is proved here:
 
-  (a) Per-nibble formulas (`mul_two_ofBits`, `mul_nine_ofBits`): for every
-      `b = b₀ + b₁x + b₂x² + b₃x³`,
+  (a) Per-nibble formulas (`mul_two_ofBits`, `mul_nine_ofBits`,
+      `bits_mul_two`, `bits_mul_nine`): for every `b = b₀ + b₁x + b₂x² + b₃x³`,
           `2·b` has bits `(b₃, b₀⊕b₃, b₁, b₂)`,
           `9·b` has bits `(b₀⊕b₁, b₂, b₃, b₀)`   (`9 = x³+1 = x⁻¹`).
       Lifted to the planes (`coeff_mulX`, `coeff_mulXInv` for the
@@ -25,26 +18,10 @@
       The argument is per-bit (bit `i` of a plane only ever meets bit `i`
       of other planes), which is exactly "lane-wise independence".
 
-  (b) The `L = 5` lane limb (`laneMulX_lanes`, `laneMulXInv_lanes`, by
-      `bv_decide`): Rust's `(h << 16) ^ t ^ (t << 16)` with `t = h >> 48`,
-      and `(h >> 16) ^ (h << 48) ^ (h & 0xFFFF)` (`lane_mul_x`,
-      `lane_mul_x_inv`, and the lane limb of `xor_mul_x{,_inv}::<5>`), permute/XOR the four
-      16-bit lanes exactly as the plane formulas do. Hence
-      (`laneCoeff_xorMulX`, `laneCoeff_xorMulXInv`) the same coefficient
-      statement for coefficients 64..79, and (`coeff5_xorMulX`,
-      `coeff5_xorMulXInv`) for the full 80-coefficient MAYO-1 m-vec.
-
-  (b') MAYO-3 (`L = 7`): lane limbs 4..6 each get the same lane ops
-      (`MVec7.coeff_mulX`, `MVec7.coeff_mulXInv`, `MVec7.coeff_xor`, all
-      108 coefficients). The lane ops keep the within-lane bit index, so
-      zero padding stays zero (`laneMulX_pad`, `laneMulXInv_pad`,
-      `xor_pad` for any per-lane mask; `MVec7.padZero_*` for lane bits
-      12..15 of limb 6, mask `laneMask12 = LANE_BIT0 · 0xFFF`).
-
-  (c) `compress::<B>` (the 4-stage SWAR gather used by `to_bitsliced`)
-      sends bit `B` of nibble `i` to bit `i`, `i < 16`, and clears bits
-      16..63 (`compress_getLsbD`, `compress_high`, B = 0..3), and
-      `spread` undoes it (`spread_compress`, `compress_spread`).
+  (b) `compress::<B>` (the 4-stage SWAR gather `to_bitsliced` applies to
+      each of the 4 packed limbs) sends bit `B` of nibble `i` to bit `i`,
+      `i < 16`, and clears bits 16..63 (`compress_getLsbD`, `compress_high`,
+      B = 0..3), and `spread` undoes it (`spread_compress`, `compress_spread`).
 
   Bit-slicing is a fixed bit permutation, so addition stays a limb-wise
   XOR (`coeff_xor`).
@@ -139,226 +116,7 @@ theorem coeff_mulXInv (src : Planes) (i : Nat) : (mulXInv src).coeff i = 9 * src
 end Planes
 
 -- ============================================================================
--- (b) The L = 5 lane limb
--- ============================================================================
-
-/-- Lane `b` (bits `16b .. 16b+15`) of the lane limb. -/
-def lane (h : BitVec 64) (b : Nat) : BitVec 16 := h.extractLsb' (16 * b) 16
-
-/-- Rust `lane_mul_x` (= the `xor_mul_x::<5>` limb-4 term): `t = h >> 48; (h << 16) ^ t ^ (t << 16)`. -/
-def laneMulX (h : BitVec 64) : BitVec 64 :=
-  let t := h >>> 48
-  (h <<< 16) ^^^ t ^^^ (t <<< 16)
-
-/-- Rust `lane_mul_x_inv` (= the `xor_mul_x_inv::<5>` limb-4 term): `(h >> 16) ^ (h << 48) ^ (h & 0xFFFF)`. -/
-def laneMulXInv (h : BitVec 64) : BitVec 64 :=
-  (h >>> 16) ^^^ (h <<< 48) ^^^ (h &&& 0xFFFF)
-
-/-- Lane-wise, `laneMulX` is the `x·` plane formula `(b₃, b₀⊕b₃, b₁, b₂)`. -/
-theorem laneMulX_lanes (h : BitVec 64) :
-    lane (laneMulX h) 0 = lane h 3 ∧
-    lane (laneMulX h) 1 = lane h 0 ^^^ lane h 3 ∧
-    lane (laneMulX h) 2 = lane h 1 ∧
-    lane (laneMulX h) 3 = lane h 2 := by
-  simp only [lane, laneMulX]
-  bv_decide
-
-/-- Lane-wise, `laneMulXInv` is the `x⁻¹·` plane formula `(b₀⊕b₁, b₂, b₃, b₀)`. -/
-theorem laneMulXInv_lanes (h : BitVec 64) :
-    lane (laneMulXInv h) 0 = lane h 0 ^^^ lane h 1 ∧
-    lane (laneMulXInv h) 1 = lane h 2 ∧
-    lane (laneMulXInv h) 2 = lane h 3 ∧
-    lane (laneMulXInv h) 3 = lane h 0 := by
-  simp only [lane, laneMulXInv]
-  bv_decide
-
-/-- Coefficient `64 + i` (`i < 16`) read from the lane limb. -/
-def laneCoeff (h : BitVec 64) (i : Nat) : GF16 :=
-  ofBits (h.getLsbD (16 * 0 + i)) (h.getLsbD (16 * 1 + i))
-    (h.getLsbD (16 * 2 + i)) (h.getLsbD (16 * 3 + i))
-
-/-- Bit `i` of lane `b`. -/
-theorem lane_getLsbD (h : BitVec 64) (b i : Nat) (hi : i < 16) :
-    (lane h b).getLsbD i = h.getLsbD (16 * b + i) := by
-  simp [lane, BitVec.getLsbD_extractLsb', hi]
-
-private theorem bit_eq {x y : BitVec 16} (h : x = y) (i : Nat) : x.getLsbD i = y.getLsbD i := by
-  rw [h]
-
-theorem laneCoeff_xor (a c : BitVec 64) (i : Nat) :
-    laneCoeff (a ^^^ c) i = laneCoeff a i + laneCoeff c i := by
-  simp only [laneCoeff, BitVec.getLsbD_xor, ofBits_add]
-
-theorem laneCoeff_laneMulX (h : BitVec 64) (i : Nat) (hi : i < 16) :
-    laneCoeff (laneMulX h) i = 2 * laneCoeff h i := by
-  obtain ⟨e0, e1, e2, e3⟩ := laneMulX_lanes h
-  have b0 := bit_eq e0 i
-  have b1 := bit_eq e1 i
-  have b2 := bit_eq e2 i
-  have b3 := bit_eq e3 i
-  simp only [BitVec.getLsbD_xor, lane_getLsbD _ _ _ hi] at b0 b1 b2 b3
-  simp only [laneCoeff, b0, b1, b2, b3, mul_two_ofBits]
-
-theorem laneCoeff_laneMulXInv (h : BitVec 64) (i : Nat) (hi : i < 16) :
-    laneCoeff (laneMulXInv h) i = 9 * laneCoeff h i := by
-  obtain ⟨e0, e1, e2, e3⟩ := laneMulXInv_lanes h
-  have b0 := bit_eq e0 i
-  have b1 := bit_eq e1 i
-  have b2 := bit_eq e2 i
-  have b3 := bit_eq e3 i
-  simp only [BitVec.getLsbD_xor, lane_getLsbD _ _ _ hi] at b0 b1 b2 b3
-  simp only [laneCoeff, b0, b1, b2, b3, mul_nine_ofBits]
-
-/-- A MAYO-1 (`L = 5`, m = 80) bit-sliced m-vec: planes plus lane limb. -/
-structure MVec5 where
-  planes : Planes
-  h : BitVec 64
-
-namespace MVec5
-
-/-- Coefficient `i < 80`. -/
-def coeff (v : MVec5) (i : Nat) : GF16 :=
-  if i < 64 then v.planes.coeff i else laneCoeff v.h (i - 64)
-
-def xor (a b : MVec5) : MVec5 := ⟨a.planes.xor b.planes, a.h ^^^ b.h⟩
-
-/-- Full `xor_mul_x::<5>`. -/
-def xorMulX (acc src : MVec5) : MVec5 := ⟨acc.planes.xorMulX src.planes, acc.h ^^^ laneMulX src.h⟩
-
-/-- Full `xor_mul_x_inv::<5>`. -/
-def xorMulXInv (acc src : MVec5) : MVec5 :=
-  ⟨acc.planes.xorMulXInv src.planes, acc.h ^^^ laneMulXInv src.h⟩
-
-theorem coeff_xor (a b : MVec5) (i : Nat) : (xor a b).coeff i = a.coeff i + b.coeff i := by
-  unfold coeff xor
-  split
-  · exact Planes.coeff_xor _ _ _
-  · exact laneCoeff_xor _ _ _
-
-theorem coeff_xorMulX (acc src : MVec5) (i : Nat) (hi : i < 80) :
-    (xorMulX acc src).coeff i = acc.coeff i + 2 * src.coeff i := by
-  unfold coeff xorMulX
-  split
-  · exact Planes.coeff_xorMulX _ _ _
-  · rw [laneCoeff_xor, laneCoeff_laneMulX _ _ (by omega)]
-
-theorem coeff_xorMulXInv (acc src : MVec5) (i : Nat) (hi : i < 80) :
-    (xorMulXInv acc src).coeff i = acc.coeff i + 9 * src.coeff i := by
-  unfold coeff xorMulXInv
-  split
-  · exact Planes.coeff_xorMulXInv _ _ _
-  · rw [laneCoeff_xor, laneCoeff_laneMulXInv _ _ (by omega)]
-
-end MVec5
-
--- ----------------------------------------------------------------------------
--- (b') Several lane limbs (MAYO-3, L = 7) and zero padding
--- ----------------------------------------------------------------------------
-
-/-- A 16-bit lane mask replicated into all four lanes. -/
-def rep16 (k : BitVec 16) : BitVec 64 :=
-  k.zeroExtend 64 ||| (k.zeroExtend 64 <<< 16) ||| (k.zeroExtend 64 <<< 32) |||
-    (k.zeroExtend 64 <<< 48)
-
-/-- The lane ops keep the within-lane bit index: if `h` is zero outside the
-    lane bits selected by `k` (in every lane), so are `laneMulX h` and
-    `laneMulXInv h`. In particular zero padding bits stay zero. -/
-theorem laneMulX_pad (k : BitVec 16) (h : BitVec 64) (hp : h &&& ~~~rep16 k = 0) :
-    laneMulX h &&& ~~~rep16 k = 0 := by
-  simp only [laneMulX, rep16] at *
-  bv_decide
-
-theorem laneMulXInv_pad (k : BitVec 16) (h : BitVec 64) (hp : h &&& ~~~rep16 k = 0) :
-    laneMulXInv h &&& ~~~rep16 k = 0 := by
-  simp only [laneMulXInv, rep16] at *
-  bv_decide
-
-theorem xor_pad (k : BitVec 16) (a b : BitVec 64) (ha : a &&& ~~~rep16 k = 0)
-    (hb : b &&& ~~~rep16 k = 0) : (a ^^^ b) &&& ~~~rep16 k = 0 := by
-  simp only [rep16] at *
-  bv_decide
-
-/-- MAYO-3's last lane limb uses lane bits 0..11: the mask Rust writes as
-    `LANE_BIT0 * ((1 << 12) - 1)`. -/
-def laneMask12 : BitVec 64 := 0x0001000100010001 * ((1 <<< 12) - 1)
-
-theorem laneMask12_eq : laneMask12 = rep16 0x0FFF ∧ laneMask12 = 0x0FFF0FFF0FFF0FFF := by
-  simp only [laneMask12, rep16]; bv_decide
-
-/-- A MAYO-3 (`L = 7`, m = 108) bit-sliced m-vec: planes (coefficients
-    0..63) and lane limbs `h4` (64..79), `h5` (80..95), `h6` (96..107, lane
-    bits 0..11; lane bits 12..15 are padding). -/
-structure MVec7 where
-  planes : Planes
-  h4 : BitVec 64
-  h5 : BitVec 64
-  h6 : BitVec 64
-
-namespace MVec7
-
-/-- Coefficient `i < 108`. -/
-def coeff (v : MVec7) (i : Nat) : GF16 :=
-  if i < 64 then v.planes.coeff i
-  else if i < 80 then laneCoeff v.h4 (i - 64)
-  else if i < 96 then laneCoeff v.h5 (i - 80)
-  else laneCoeff v.h6 (i - 96)
-
-/-- Padding (lane bits 12..15 of the last lane limb) is zero. -/
-def padZero (v : MVec7) : Prop := v.h6 &&& ~~~laneMask12 = 0
-
-def xor (a b : MVec7) : MVec7 := ⟨a.planes.xor b.planes, a.h4 ^^^ b.h4, a.h5 ^^^ b.h5, a.h6 ^^^ b.h6⟩
-
-/-- `gf16::mul_x::<7>`: `plane_mul_x`, then `lane_mul_x` on limbs 4..7. -/
-def mulX (v : MVec7) : MVec7 := ⟨v.planes.mulX, laneMulX v.h4, laneMulX v.h5, laneMulX v.h6⟩
-
-/-- `gf16::mul_x_inv::<7>`. -/
-def mulXInv (v : MVec7) : MVec7 :=
-  ⟨v.planes.mulXInv, laneMulXInv v.h4, laneMulXInv v.h5, laneMulXInv v.h6⟩
-
-theorem coeff_xor (a b : MVec7) (i : Nat) : (xor a b).coeff i = a.coeff i + b.coeff i := by
-  unfold coeff xor
-  split
-  · exact Planes.coeff_xor _ _ _
-  split
-  · exact laneCoeff_xor _ _ _
-  split
-  · exact laneCoeff_xor _ _ _
-  · exact laneCoeff_xor _ _ _
-
-theorem coeff_mulX (v : MVec7) (i : Nat) (hi : i < 108) : (mulX v).coeff i = 2 * v.coeff i := by
-  unfold coeff mulX
-  split
-  · exact Planes.coeff_mulX _ _
-  split
-  · exact laneCoeff_laneMulX _ _ (by omega)
-  split
-  · exact laneCoeff_laneMulX _ _ (by omega)
-  · exact laneCoeff_laneMulX _ _ (by omega)
-
-theorem coeff_mulXInv (v : MVec7) (i : Nat) (hi : i < 108) :
-    (mulXInv v).coeff i = 9 * v.coeff i := by
-  unfold coeff mulXInv
-  split
-  · exact Planes.coeff_mulXInv _ _
-  split
-  · exact laneCoeff_laneMulXInv _ _ (by omega)
-  split
-  · exact laneCoeff_laneMulXInv _ _ (by omega)
-  · exact laneCoeff_laneMulXInv _ _ (by omega)
-
-theorem padZero_xor (a b : MVec7) (ha : a.padZero) (hb : b.padZero) : (xor a b).padZero := by
-  unfold padZero at *; rw [laneMask12_eq.1] at *; exact xor_pad _ _ _ ha hb
-
-theorem padZero_mulX (v : MVec7) (h : v.padZero) : (mulX v).padZero := by
-  unfold padZero at *; rw [laneMask12_eq.1] at *; exact laneMulX_pad _ _ h
-
-theorem padZero_mulXInv (v : MVec7) (h : v.padZero) : (mulXInv v).padZero := by
-  unfold padZero at *; rw [laneMask12_eq.1] at *; exact laneMulXInv_pad _ _ h
-
-end MVec7
-
--- ============================================================================
--- (c) compress / spread (packed nibbles ↔ bit-sliced)
+-- (b) compress / spread (packed nibbles ↔ bit-sliced)
 -- ============================================================================
 
 /-- `compress::<B>`, verbatim. -/
@@ -427,18 +185,6 @@ theorem spread_compress (B : Nat) (hB : B < 4) (p : BitVec 64) :
 /-- `compress::<0> ∘ spread` is the identity on 16-bit values. -/
 theorem compress_spread (x : BitVec 64) : compress 0 (spread x) = x &&& 0xFFFF := by
   simp only [compress, spread]
-  bv_decide
-
-/-- `to_bitsliced`, `L = 5`, limb 4: lane `b` is `compress::<b>` of packed limb 4. -/
-def toLane (p : BitVec 64) : BitVec 64 :=
-  compress 0 p ||| (compress 1 p <<< 16) ||| (compress 2 p <<< 32) ||| (compress 3 p <<< 48)
-
-theorem toLane_lanes (p : BitVec 64) :
-    lane (toLane p) 0 = (compress 0 p).truncate 16 ∧
-    lane (toLane p) 1 = (compress 1 p).truncate 16 ∧
-    lane (toLane p) 2 = (compress 2 p).truncate 16 ∧
-    lane (toLane p) 3 = (compress 3 p).truncate 16 := by
-  simp only [lane, toLane, compress]
   bv_decide
 
 end Mayo

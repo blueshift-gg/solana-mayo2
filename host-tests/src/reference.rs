@@ -5,7 +5,7 @@
 //!
 //! A deliberately naive transcription of MAYO Round 3 Verify, with one
 //! field element per byte and the textbook matrix products — the same
-//! definitions the Lean bridge states (see below). No bins, no
+//! definitions the Lean bridge states (below). No bins, no
 //! bit-slicing, no symmetric-pair folding, no fused walk, and independent
 //! AES / SHAKE crates. The Lean statements of the same definitions are in
 //! `formal_verification/Mayo/`: `GF16.lean` (`refMul`, `dot16`), `Sps.lean`
@@ -43,17 +43,6 @@ impl Params {
     }
 }
 
-pub const MAYO1: Params = Params {
-    n: 88,
-    m: 80,
-    o: 8,
-    k: 10,
-    salt: 24,
-    digest: 32,
-    f_tail: solana_mayo::params::mayo1::F_TAIL,
-    whip: &solana_mayo::params::mayo1::WHIP_POS,
-};
-
 pub const MAYO2: Params = Params {
     n: 86,
     m: 64,
@@ -63,17 +52,6 @@ pub const MAYO2: Params = Params {
     digest: 32,
     f_tail: solana_mayo::params::mayo2::F_TAIL,
     whip: &solana_mayo::params::mayo2::WHIP_POS,
-};
-
-pub const MAYO3: Params = Params {
-    n: 118,
-    m: 108,
-    o: 10,
-    k: 11,
-    salt: 32,
-    digest: 48,
-    f_tail: solana_mayo::params::mayo3::F_TAIL,
-    whip: &solana_mayo::params::mayo3::WHIP_POS,
 };
 
 /// GF(16) multiply via the defining polynomial, bit by bit (Russian peasant).

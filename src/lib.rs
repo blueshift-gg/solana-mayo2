@@ -1,5 +1,5 @@
-//! Pure-Rust **MAYO (NIST Round 3) signature verification** for
-//! **MAYO-1**, **MAYO-2** and **MAYO-3**, optimised for Solana SBF.
+//! Pure-Rust **MAYO-2 (NIST Round 3) signature verification**, optimised
+//! for Solana SBF.
 //!
 //! The crate is `no_std` and allocation-free on SBF, and ports Verify
 //! step-for-step from the official [MAYO-C] Round 3 reference (`mayo.c`,
@@ -10,9 +10,10 @@
 //!
 //! | set    | NIST | compact pk | signature | prepared pk | verify workspace |
 //! |--------|------|-----------:|----------:|------------:|-----------------:|
-//! | MAYO-1 | L1   |    1 456 B |     464 B |   156 640 B |          ~61 KiB |
 //! | MAYO-2 | L1   |    2 928 B |     239 B |   119 712 B |          ~26 KiB |
-//! | MAYO-3 | L3   |    2 986 B |     681 B |   393 176 B |         ~113 KiB |
+//!
+//! MAYO-1 and MAYO-3 (multi-transaction verifies on Solana) are on the
+//! `mayo-1-2-3` branch.
 //!
 //! # Quick start (host)
 //!
@@ -26,18 +27,19 @@
 //!
 //! # On chain
 //!
-//! A compact key expands (AES-128-CTR over 117–376 KB) into a **prepared**
+//! A compact key expands (AES-128-CTR over 117 KB) into a **prepared**
 //! key that lives in an account; every later verify borrows it zero-copy.
 //! The expansion is too large for one instruction, so it is resumable in
 //! steps — see [`Mayo2Pubkey::prepare_p3_into`] and
 //! [`Mayo2Pubkey::expand_steps_while`].
 //!
-//! Verify needs a caller-owned [`Mayo2Workspace`]. For a one-shot verify
-//! point it at the SBF heap ([`Mayo2Signature::verify_with_prepared`]; fits
-//! one transaction for MAYO-2). MAYO-1 and MAYO-3 exceed the 1.4M CU
-//! transaction cap, so keep the workspace in an account and resume it:
-//! [`Mayo3Signature::begin_verify`], then [`Mayo3PreparedPubkey::verify_step`]
-//! once per transaction until it stops returning [`Status::Pending`].
+//! Verify needs a caller-owned [`Mayo2Workspace`]: point it at the SBF heap
+//! (~26 KiB fits the default 32 KiB) and call
+//! [`Mayo2Signature::verify_with_prepared`] — ~660k CU, one transaction. To
+//! spread a verify over several instructions, keep the workspace in an
+//! account: [`Mayo2Signature::begin_verify`], then
+//! [`Mayo2PreparedPubkey::verify_step`] until it stops returning
+//! [`Status::Pending`].
 //!
 //! # Security notes
 //!
@@ -165,7 +167,7 @@ macro_rules! mayo_variant {
             pub fn prepare_p3_into(&self, out: &mut [u8; $PREP_LEN]) -> Result<(), ProgramError> {
                 use params::$p::*;
                 let cells = cells_mut::<{ L }>(out)?;
-                expand::expand_p3::<{ L }>(&self.0[PK_SEED_BYTES..], M_BYTES, &mut cells[P1_VECS + P2_VECS..]);
+                expand::expand_p3::<{ L }>(&self.0[PK_SEED_BYTES..], &mut cells[P1_VECS + P2_VECS..]);
                 Ok(())
             }
 
@@ -190,9 +192,8 @@ macro_rules! mayo_variant {
                 }
                 let cells = cells_mut::<{ L }>(out)?;
                 let rk = aes::aes128_key_schedule(pk_seed);
-                let a = first * EXPAND_STEP_VECS;
-                let b = (end * EXPAND_STEP_VECS).min(P1_VECS + P2_VECS);
-                expand::expand_p12::<{ L }>(&rk, a, M_BYTES, &mut cells[a..b]);
+                let (a, b) = (first * EXPAND_STEP_VECS, end * EXPAND_STEP_VECS);
+                expand::expand_p12::<{ L }>(&rk, a, &mut cells[a..b]);
                 Ok(())
             }
         }
@@ -227,9 +228,8 @@ macro_rules! mayo_variant {
                         if r == 0 { 1 } else { r }
                     };
                     let n = RUN.min(EXPAND_STEPS - step);
-                    let a = step * EXPAND_STEP_VECS;
-                    let b = ((step + n) * EXPAND_STEP_VECS).min(P1_VECS + P2_VECS);
-                    expand::expand_p12::<{ L }>(&rk, a, M_BYTES, &mut cells[a..b]);
+                    let (a, b) = (step * EXPAND_STEP_VECS, (step + n) * EXPAND_STEP_VECS);
+                    expand::expand_p12::<{ L }>(&rk, a, &mut cells[a..b]);
                     step += n;
                 }
                 Ok(step - first)
@@ -257,7 +257,6 @@ macro_rules! mayo_variant {
         impl $Signature {
             const SHAPE: verify::Shape = verify::Shape {
                 f_tail: params::$p::F_TAIL,
-                m: params::$p::M,
                 s_bytes: params::$p::S_BYTES,
                 m_bytes: params::$p::M_BYTES,
                 digest_bytes: params::$p::DIGEST_BYTES,
@@ -476,20 +475,6 @@ fn alloc_workspace<T>() -> alloc::boxed::Box<T> {
 }
 
 mayo_variant! {
-    name: "MAYO-1",
-    params: mayo1,
-    Pubkey: Mayo1Pubkey,
-    Signature: Mayo1Signature,
-    Prepared: Mayo1PreparedPubkey,
-    Workspace: Mayo1Workspace,
-    PUBKEY_LEN: MAYO1_PUBKEY_LEN,
-    SIGNATURE_LEN: MAYO1_SIGNATURE_LEN,
-    PREPARED_LEN: MAYO1_PREPARED_PUBKEY_LEN,
-    WORKSPACE_LEN: MAYO1_WORKSPACE_LEN,
-    EXPAND_STEPS: MAYO1_EXPAND_STEPS,
-}
-
-mayo_variant! {
     name: "MAYO-2",
     params: mayo2,
     Pubkey: Mayo2Pubkey,
@@ -503,27 +488,13 @@ mayo_variant! {
     EXPAND_STEPS: MAYO2_EXPAND_STEPS,
 }
 
-mayo_variant! {
-    name: "MAYO-3",
-    params: mayo3,
-    Pubkey: Mayo3Pubkey,
-    Signature: Mayo3Signature,
-    Prepared: Mayo3PreparedPubkey,
-    Workspace: Mayo3Workspace,
-    PUBKEY_LEN: MAYO3_PUBKEY_LEN,
-    SIGNATURE_LEN: MAYO3_SIGNATURE_LEN,
-    PREPARED_LEN: MAYO3_PREPARED_PUBKEY_LEN,
-    WORKSPACE_LEN: MAYO3_WORKSPACE_LEN,
-    EXPAND_STEPS: MAYO3_EXPAND_STEPS,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn rejects_wrong_length_inputs() {
-        assert!(Mayo1Pubkey::try_from(&[0u8; 10][..]).is_err());
+        assert!(Mayo2Pubkey::try_from(&[0u8; 10][..]).is_err());
         assert!(Mayo2Signature::try_from(&[0u8; 10][..]).is_err());
     }
 
@@ -532,14 +503,8 @@ mod tests {
         let pk = Mayo2Pubkey::from_bytes([0u8; MAYO2_PUBKEY_LEN]);
         let sig = Mayo2Signature::from_bytes([0u8; MAYO2_SIGNATURE_LEN]);
         assert!(!sig.verify(b"msg", &pk));
-        let pk = Mayo1Pubkey::from_bytes([0u8; MAYO1_PUBKEY_LEN]);
-        let sig = Mayo1Signature::from_bytes([0u8; MAYO1_SIGNATURE_LEN]);
-        assert!(!sig.verify(b"msg", &pk));
     }
 
-    // One-shot verify heap budgets: MAYO-2 fits the default 32 KiB heap,
-    // MAYO-1 / MAYO-3 need a 64 / 128 KiB heap request.
+    // The one-shot verify workspace fits the default 32 KiB SBF heap.
     const _: () = assert!(MAYO2_WORKSPACE_LEN <= 32 * 1024);
-    const _: () = assert!(MAYO1_WORKSPACE_LEN <= 64 * 1024);
-    const _: () = assert!(MAYO3_WORKSPACE_LEN <= 128 * 1024);
 }

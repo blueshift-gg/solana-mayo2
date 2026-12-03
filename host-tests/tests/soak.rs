@@ -3,7 +3,7 @@
 //! through the prepared path, and a random single-bit flip anywhere in the
 //! signature or message must be rejected.
 
-use host_tests::{mayo1_soak, mayo2_soak, mayo3_soak};
+use host_tests::mayo2_soak;
 
 macro_rules! soak_suite {
     ($m:ident, $soak:ident, $Pk:ident, $Sig:ident, $Prep:ident, $Ws:ident) => {
@@ -52,26 +52,10 @@ macro_rules! soak_suite {
 }
 
 soak_suite!(
-    mayo1,
-    mayo1_soak,
-    Mayo1Pubkey,
-    Mayo1Signature,
-    Mayo1PreparedPubkey,
-    Mayo1Workspace
-);
-soak_suite!(
     mayo2,
     mayo2_soak,
     Mayo2Pubkey,
     Mayo2Signature,
     Mayo2PreparedPubkey,
     Mayo2Workspace
-);
-soak_suite!(
-    mayo3,
-    mayo3_soak,
-    Mayo3Pubkey,
-    Mayo3Signature,
-    Mayo3PreparedPubkey,
-    Mayo3Workspace
 );

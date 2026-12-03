@@ -2,7 +2,7 @@
 //! registration shape) must be byte-identical to one-shot `prepare_into`,
 //! whatever the split, and the prepared path must accept every KAT.
 
-use host_tests::{mayo1_kats, mayo2_kats, mayo3_kats};
+use host_tests::mayo2_kats;
 
 macro_rules! prepared_suite {
     ($m:ident, $kats:ident, $Pk:ident, $Sig:ident, $Prep:ident, $Ws:ident, $LEN:ident, $STEPS:ident) => {
@@ -121,16 +121,6 @@ macro_rules! prepared_suite {
 }
 
 prepared_suite!(
-    mayo1,
-    mayo1_kats,
-    Mayo1Pubkey,
-    Mayo1Signature,
-    Mayo1PreparedPubkey,
-    Mayo1Workspace,
-    MAYO1_PREPARED_PUBKEY_LEN,
-    MAYO1_EXPAND_STEPS
-);
-prepared_suite!(
     mayo2,
     mayo2_kats,
     Mayo2Pubkey,
@@ -139,14 +129,4 @@ prepared_suite!(
     Mayo2Workspace,
     MAYO2_PREPARED_PUBKEY_LEN,
     MAYO2_EXPAND_STEPS
-);
-prepared_suite!(
-    mayo3,
-    mayo3_kats,
-    Mayo3Pubkey,
-    Mayo3Signature,
-    Mayo3PreparedPubkey,
-    Mayo3Workspace,
-    MAYO3_PREPARED_PUBKEY_LEN,
-    MAYO3_EXPAND_STEPS
 );

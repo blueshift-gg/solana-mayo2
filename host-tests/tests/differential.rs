@@ -7,8 +7,8 @@
 //! signatures (where `y = t`) and for random ones (where `y` is an
 //! arbitrary vector, so every cell of `P` and every λ term is exercised).
 
-use host_tests::reference::{self, MAYO1, MAYO2, MAYO3, Params};
-use host_tests::{mayo1_kats, mayo1_soak, mayo2_kats, mayo2_soak, mayo3_kats, mayo3_soak};
+use host_tests::reference::{self, MAYO2, Params};
+use host_tests::{mayo2_kats, mayo2_soak};
 
 struct Rng(u64);
 impl Rng {
@@ -103,17 +103,6 @@ macro_rules! diff_suite {
 }
 
 diff_suite!(
-    mayo1,
-    MAYO1,
-    mayo1_kats,
-    mayo1_soak,
-    5,
-    Mayo1Pubkey,
-    Mayo1Signature,
-    Mayo1PreparedPubkey,
-    Mayo1Workspace
-);
-diff_suite!(
     mayo2,
     MAYO2,
     mayo2_kats,
@@ -123,15 +112,4 @@ diff_suite!(
     Mayo2Signature,
     Mayo2PreparedPubkey,
     Mayo2Workspace
-);
-diff_suite!(
-    mayo3,
-    MAYO3,
-    mayo3_kats,
-    mayo3_soak,
-    7,
-    Mayo3Pubkey,
-    Mayo3Signature,
-    Mayo3PreparedPubkey,
-    Mayo3Workspace
 );

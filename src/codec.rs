@@ -76,8 +76,8 @@ pub fn shake256_digest(message: &[u8]) -> [u8; MAX_DIGEST_BYTES] {
     out
 }
 
-/// Largest `m/2 + 32` over the supported parameter sets (MAYO-3: 54 + 32).
-pub const MAX_T_ENC: usize = 54 + LAMBDA_SEED_BYTES;
+/// `m/2 + 32` for MAYO-2 (32 + 32).
+pub const MAX_T_ENC: usize = 32 + LAMBDA_SEED_BYTES;
 
 /// `tEnc = SHAKE256(digest ‖ salt, m/2 + 32)` (Round 3). The first `m/2`
 /// bytes are the nibble-packed target `t`; the next 32 seed λ (AES key

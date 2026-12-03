@@ -43,13 +43,9 @@ static int gen(const mayo_params_t *p, const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) {
-        fprintf(stderr, "usage: %s <mayo1.out> <mayo2.out> <mayo3.out>\n", argv[0]);
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s <mayo2.out>\n", argv[0]);
         return 1;
     }
-    int r = gen(&MAYO_1, argv[1]);
-    if (r) return r;
-    r = gen(&MAYO_2, argv[2]);
-    if (r) return r;
-    return gen(&MAYO_3, argv[3]);
+    return gen(&MAYO_2, argv[1]);
 }

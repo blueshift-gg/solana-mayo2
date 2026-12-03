@@ -45,9 +45,9 @@
 //!
 //! **Resumable.** The work is split into units — λ, each row, and the
 //! finish (slots, `compute_rhs`, compare) — that [`step`] runs while the
-//! caller's budget allows, keeping all state in the [`Workspace`]. A
-//! verify too big for one Solana transaction (MAYO-1, MAYO-3) resumes in
-//! the next one; [`verify_prepared`] just runs every unit.
+//! caller's budget allows, keeping all state in the [`Workspace`], so a
+//! caller can spread a verify over several instructions or interleave it
+//! with other work; [`verify_prepared`] just runs every unit.
 
 use core::mem::size_of;
 
@@ -88,8 +88,7 @@ unsafe fn zero(dst: *mut u8, n: usize) {
     };
 }
 
-/// All state of one verify: ~24 KiB (MAYO-2), ~57 KiB (MAYO-1), ~115 KiB
-/// (MAYO-3).
+/// All state of one verify: ~26 KiB.
 ///
 /// Too large for the 4 KiB SBF stack frame, so the caller owns it: on SBF
 /// a program points it at the heap (`0x3_0000_0000`) for a one-shot verify,
@@ -111,7 +110,7 @@ pub struct Workspace<const N: usize, const K: usize, const L: usize, const KS: u
     t: [u64; L],
     /// λ seed (AES key ‖ IV) from `tEnc`.
     seed: [u8; LAMBDA_SEED_BYTES],
-    /// `SHAKE256(message)` (MAYO-1/2 use the first 32 bytes).
+    /// `SHAKE256(message)`.
     digest: [u8; MAX_DIGEST_BYTES],
     /// Per-row PS accumulators: `K` columns × 16 bins.
     row_bins: [[[u64; L]; 16]; K],
@@ -138,9 +137,8 @@ impl<const N: usize, const K: usize, const L: usize, const KS: usize> Workspace<
     /// Byte size of the workspace.
     pub const LEN: usize = size_of::<Self>();
 
-    /// `SHAKE256(message)` of the verify started by `begin` (48 bytes; the
-    /// parameter set's digest is its prefix — 32 bytes for MAYO-1/2). Lets a
-    /// verify that spans transactions be bound to its message.
+    /// `SHAKE256(message)` of the verify started by `begin`. Lets a verify
+    /// that spans instructions be bound to its message.
     pub fn message_digest(&self) -> &[u8; MAX_DIGEST_BYTES] {
         &self.digest
     }
@@ -164,8 +162,6 @@ impl<const N: usize, const K: usize, const L: usize, const KS: usize> Workspace<
 pub struct Shape {
     /// `f(z)` tail taps.
     pub f_tail: [u8; 4],
-    /// Number of equations `m`.
-    pub m: usize,
     /// Signature bytes holding `encode(s)`.
     pub s_bytes: usize,
     /// `m / 2`.
@@ -174,23 +170,6 @@ pub struct Shape {
     pub digest_bytes: usize,
     /// Salt bytes at the end of the signature.
     pub salt_bytes: usize,
-}
-
-/// Unpack `n = bytes.len() / m_bytes` nibble-packed m-vecs, laid out back to
-/// back at the start of `bytes`, in place into `L`-limb slots (`8·L` bytes
-/// each, padding nibbles zeroed). Back to front, as `unpack_m_vecs` in
-/// `mayo.c`, since the limb layout is the wider one. A no-op when
-/// `m_bytes = 8·L`.
-#[inline]
-pub fn unpack_in_place<const L: usize>(bytes: &mut [u8], m_bytes: usize, n: usize) {
-    if m_bytes == 8 * L {
-        return;
-    }
-    debug_assert!(bytes.len() >= n * 8 * L);
-    for i in (0..n).rev() {
-        bytes.copy_within(i * m_bytes..(i + 1) * m_bytes, i * 8 * L);
-        bytes[i * 8 * L + m_bytes..(i + 1) * 8 * L].fill(0);
-    }
 }
 
 /// `Workspace::phase`: λ not derived yet.
@@ -301,7 +280,7 @@ pub fn step<
                     core::slice::from_raw_parts_mut(ws.lambda.as_mut_ptr() as *mut u8, 8 * L * N)
                 };
                 let seed = ws.seed;
-                derive_lambda::<L>(&seed, shape.m_bytes, bytes);
+                derive_lambda::<L>(&seed, bytes);
                 trace();
                 ws.phase = PHASE_WALK;
             }
@@ -399,7 +378,7 @@ fn finish<const N: usize, const K: usize, const L: usize, const KS: usize>(
     // label l ends up multiplied by z^l.
     let mut acc = [0u64; L];
     for l in (0..KS).rev() {
-        mul_z_mod_f(&mut acc, shape.m, &shape.f_tail);
+        mul_z_mod_f(&mut acc, &shape.f_tail);
         let v = &ws.sym[whip_slots[l] as usize];
         for i in 0..L {
             acc[i] ^= v[i];
@@ -410,19 +389,16 @@ fn finish<const N: usize, const K: usize, const L: usize, const KS: usize>(
 }
 
 /// λ ← `n` m-vecs of AES-128 keystream (key = seed[0..16], block `j` =
-/// `AES(IV ⊕ be32(j))` with IV = seed[16..32]), unpacked into `8·L`-byte
-/// slots and bit-sliced in place in `bytes` (`n·8L` bytes, any alignment,
-/// at least `n·m/2` rounded up to an AES block).
+/// `AES(IV ⊕ be32(j))` with IV = seed[16..32]), bit-sliced in place in
+/// `bytes` (`n·m/2` bytes, any alignment).
 #[inline(never)]
-fn derive_lambda<const L: usize>(seed: &[u8], m_bytes: usize, bytes: &mut [u8]) {
+fn derive_lambda<const L: usize>(seed: &[u8], bytes: &mut [u8]) {
     let mut key = [0u8; 16];
     key.copy_from_slice(&seed[..16]);
     let mut iv = [0u8; 16];
     iv.copy_from_slice(&seed[16..LAMBDA_SEED_BYTES]);
     let rk = aes128_key_schedule(&key);
-    let n = bytes.len() / (8 * L);
-    aes128_ctr(&rk, &iv, 0, &mut bytes[..(n * m_bytes).div_ceil(16) * 16]);
-    unpack_in_place::<L>(bytes, m_bytes, n);
+    aes128_ctr(&rk, &iv, 0, bytes);
     for v in bytes.chunks_exact_mut(8 * L) {
         let p = v.as_mut_ptr() as *mut [u64; L];
         // SAFETY: the chunk is exactly `8·L` bytes; unaligned access.
@@ -640,12 +616,6 @@ fn sps_slots<const N: usize, const K: usize, const L: usize, const KS: usize>(
         0 2, 1 2, 2 2,
         0 3, 1 3, 2 3, 3 3,
         0 4, 1 4, 2 4, 3 4, 4 4,
-        0 5, 1 5, 2 5, 3 5, 4 5, 5 5,
-        0 6, 1 6, 2 6, 3 6, 4 6, 5 6, 6 6,
-        0 7, 1 7, 2 7, 3 7, 4 7, 5 7, 6 7, 7 7,
-        0 8, 1 8, 2 8, 3 8, 4 8, 5 8, 6 8, 7 8, 8 8,
-        0 9, 1 9, 2 9, 3 9, 4 9, 5 9, 6 9, 7 9, 8 9, 9 9,
-        0 10, 1 10, 2 10, 3 10, 4 10, 5 10, 6 10, 7 10, 8 10, 9 10, 10 10,
     );
-    const { assert!(K <= 11, "sps_slots enumerates pairs for k ≤ 11") };
+    const { assert!(K <= 5, "sps_slots enumerates pairs for k ≤ 5") };
 }

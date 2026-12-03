@@ -8,9 +8,7 @@ pub struct Kat {
     pub sig: Vec<u8>,
 }
 
-const MAYO1_RSP: &str = include_str!("../tests/fixtures/mayo1_kat.rsp");
 const MAYO2_RSP: &str = include_str!("../tests/fixtures/mayo2_kat.rsp");
-const MAYO3_RSP: &str = include_str!("../tests/fixtures/mayo3_kat.rsp");
 
 fn hex(s: &str) -> Vec<u8> {
     (0..s.len())
@@ -48,16 +46,8 @@ fn parse(rsp: &str, sig_len: usize) -> Vec<Kat> {
     out
 }
 
-pub fn mayo1_kats() -> Vec<Kat> {
-    parse(MAYO1_RSP, solana_mayo::MAYO1_SIGNATURE_LEN)
-}
-
 pub fn mayo2_kats() -> Vec<Kat> {
     parse(MAYO2_RSP, solana_mayo::MAYO2_SIGNATURE_LEN)
-}
-
-pub fn mayo3_kats() -> Vec<Kat> {
-    parse(MAYO3_RSP, solana_mayo::MAYO3_SIGNATURE_LEN)
 }
 
 pub mod reference;
@@ -94,26 +84,10 @@ fn parse_soak(bytes: &[u8], cpk: usize, sig: usize) -> Vec<Soak> {
     out
 }
 
-pub fn mayo1_soak() -> Vec<Soak> {
-    parse_soak(
-        include_bytes!("../tests/fixtures/mayo1_soak.bin"),
-        solana_mayo::MAYO1_PUBKEY_LEN,
-        solana_mayo::MAYO1_SIGNATURE_LEN,
-    )
-}
-
 pub fn mayo2_soak() -> Vec<Soak> {
     parse_soak(
         include_bytes!("../tests/fixtures/mayo2_soak.bin"),
         solana_mayo::MAYO2_PUBKEY_LEN,
         solana_mayo::MAYO2_SIGNATURE_LEN,
-    )
-}
-
-pub fn mayo3_soak() -> Vec<Soak> {
-    parse_soak(
-        include_bytes!("../tests/fixtures/mayo3_soak.bin"),
-        solana_mayo::MAYO3_PUBKEY_LEN,
-        solana_mayo::MAYO3_SIGNATURE_LEN,
     )
 }
