@@ -21,35 +21,36 @@
 //!
 //! # Shape of the computation
 //!
-//! One pass over `P`, row by row. Every cell `P[r][j]` is XORed into bin
-//! `s_c[j]` of each column's 16-bin accumulator (`k` bins per cell, through
-//! a precomputed pointer table); a `multiply_bins` per column then yields
-//! `PS[r][c] = Σ_v v·bin[v]`. λ[r] — two AES blocks — is derived for the
-//! row and XORed into `PS[r][0]`, exactly as the reference folds it in.
+//! **Walk.** One pass over `P`, row by row. Per column `c`, the key's
+//! columns are counting-sorted by the `multiply_bins` chain position of
+//! `s_c[j]`; each group's live cells (`j ≥ r`) stream straight into one
+//! register accumulator, so `PS[r][c] = Σ_v v·(Σ cells with s_c[j] = v)`
+//! never materialises bins (`ps_col`). λ[r] — two AES blocks — is derived
+//! for the row and XORed into `PS[r][0]`, exactly as the reference folds it
+//! in. `PS` (86 × 160 B) is stored.
 //!
-//! `PS` and `SPS` are never stored. `compute_rhs` only reads
-//! `SPS[a][c] + SPS[c][a]`, and both halves share **one** bin set:
-//! `PS[r][c]` goes into bin `s_a[r]` and `PS[r][a]` into bin `s_c[r]`, so
-//! each row fans straight into `k(k+1)/2` symmetric slots and one final
-//! `multiply_bins` per slot yields the sum.
+//! **Slots.** `compute_rhs` only reads `SPS[a][c] + SPS[c][a]`, and both
+//! halves share **one** bin set: `PS[r][c]` goes into bin `s_a[r]` and
+//! `PS[r][a]` into bin `s_c[r]`. Grouping `PS` rows by `s_a[r]` is the same
+//! permutation the walk already sorted the key's columns by, so each of the
+//! `k(k+1)/2` symmetric slots streams its row groups into one accumulator
+//! the same way (`sps_slot`). `SPS` is never stored.
 //! `formal_verification/Mayo/Sps.lean` (`symBins_offdiag`, `symBins_diag`,
-//! `lam_fold_slot`) proves the rewrite.
+//! `lam_fold_slot`, `psCol_correct`) proves the rewrite.
 //!
 //! # Memory: no heap, no scratch account
 //!
-//! The ~14 KiB of state lives on the SBF stack, spread over nested
-//! `#[inline(never)]` frames so no frame exceeds SBF's 4 KiB cap: three
-//! frames of five symmetric slots each (2.5 KiB), one for the bin-pointer
-//! table (3.4 KiB), one for the per-row bins (2.5 KiB). Each frame hands
-//! `&mut` to the next; on the way back out, every slot frame
-//! `multiply_bins`-collapses its own slots.
+//! The ~21 KiB of state lives on the SBF stack, spread over nested
+//! `#[inline(never)]` frames so no frame exceeds SBF's 4 KiB cap: six
+//! frames of 16 `PS` rows (2.5 KiB each), the row lists (3.4 KiB), the
+//! column lists (3.4 KiB), then the walk.
 
 use core::mem::{MaybeUninit, size_of};
 
 use crate::aes::{Aes128RoundKeys, aes128_ctr, aes128_key_schedule};
 use crate::codec::{MAX_T_ENC, decode_nibbles, shake256_digest, target_and_lambda_seed};
 use crate::expand::cell_index;
-use crate::gf16::{CHAIN_X, CHAIN_X_INV, mul_z_mod_f, multiply_bins, to_bitsliced};
+use crate::gf16::{CHAIN_X, CHAIN_X_INV, mul_z_mod_f, to_bitsliced};
 use crate::params::LAMBDA_SEED_BYTES;
 
 #[cfg(target_endian = "big")]
@@ -109,13 +110,23 @@ pub struct Shape {
     pub salt_bytes: usize,
 }
 
-/// Symmetric slots per stack frame (5 × 16 bins × 32 B = 2.5 KiB).
-const SLOTS_PER_FRAME: usize = 5;
-/// Frames of symmetric slots; `KS ≤ 15`.
-const SLOT_FRAMES: usize = 3;
+/// `PS` rows per stack frame (16 × 5 × 32 B = 2.5 KiB; a power of two so
+/// a row's chunk and slot are a shift and a mask).
+const PS_ROWS_PER_FRAME: usize = 16;
+/// Frames of `PS` rows (6 × 16 = 96 ≥ n = 86).
+const PS_FRAMES: usize = 6;
 
-/// Five slots' worth of 16-bin sets.
-type SlotBins<const L: usize> = [[[u64; L]; 16]; SLOTS_PER_FRAME];
+/// One frame's worth of `PS` rows.
+type PsChunk<const L: usize, const K: usize> = [[[u64; L]; K]; PS_ROWS_PER_FRAME];
+
+/// Where each frame's `PS` rows live; row `r` is chunk `r / 16`, row `r % 16`.
+type PsBases<const L: usize, const K: usize> = [*mut [[u64; L]; K]; PS_FRAMES];
+
+#[inline(always)]
+fn ps_row<const L: usize, const K: usize>(b: &PsBases<L, K>, r: usize) -> *mut [[u64; L]; K] {
+    // SAFETY: r < 96; each chunk holds 16 rows.
+    unsafe { b[r / PS_ROWS_PER_FRAME].add(r % PS_ROWS_PER_FRAME) }
+}
 
 /// What the inner frames need from the outer ones.
 struct Ctx<'a, const N: usize, const K: usize, const L: usize> {
@@ -172,7 +183,6 @@ pub fn public_map<
     debug_assert_eq!(N, V + O);
     debug_assert_eq!(epk.len(), V * (V + 1) / 2 + V * O + O * (O + 1) / 2);
     debug_assert_eq!(sig.len(), shape.s_bytes + shape.salt_bytes);
-    const { assert!(KS <= SLOTS_PER_FRAME * SLOT_FRAMES) };
 
     // t ‖ λ-seed = SHAKE256(SHAKE256(m) ‖ salt).
     trace();
@@ -205,7 +215,8 @@ pub fn public_map<
         iv: &iv,
     };
     let mut sym = [[0u64; L]; KS];
-    slot_frame_0::<N, V, O, K, L, KS>(&ctx, &mut sym);
+    const { assert!(N <= PS_ROWS_PER_FRAME * PS_FRAMES) };
+    ps_frame_0::<N, V, O, K, L, KS>(&ctx, &mut sym);
     trace();
 
     // compute_rhs: Horner in z over the whipping labels, highest first, so
@@ -222,85 +233,239 @@ pub fn public_map<
     (acc, to_bitsliced(&t_packed))
 }
 
-/// `sym[base..]` ← `Σ_v v·bins[v]` for each of this frame's slots.
-#[inline(always)]
-fn collapse<const L: usize, const KS: usize>(
-    bins: &SlotBins<L>,
+/// `PS` (86 rows × 160 B) lives in six nested frames of 16 rows each, so
+/// no frame exceeds SBF's 4 KiB cap; the innermost frame runs the walk
+/// (which writes `PS`) and then the slot stage (which reads it).
+#[inline(never)]
+fn ps_frame_0<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
     sym: &mut [[u64; L]; KS],
-    base: usize,
 ) {
-    for i in 0..SLOTS_PER_FRAME {
-        if base + i < KS {
-            multiply_bins(&bins[i], &mut sym[base + i]);
+    let mut bases: PsBases<L, K> = [core::ptr::null_mut(); PS_FRAMES];
+    let bases = &mut bases;
+    // Written by the walk before it is read; only ever used via pointers.
+    let mut chunk = MaybeUninit::<PsChunk<L, K>>::uninit();
+    bases[0] = chunk.as_mut_ptr() as *mut [[u64; L]; K];
+    ps_frame_1::<N, V, O, K, L, KS>(ctx, sym, bases);
+}
+
+#[inline(never)]
+fn ps_frame_1<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    sym: &mut [[u64; L]; KS],
+    bases: &mut PsBases<L, K>,
+) {
+    // Written by the walk before it is read; only ever used via pointers.
+    let mut chunk = MaybeUninit::<PsChunk<L, K>>::uninit();
+    bases[1] = chunk.as_mut_ptr() as *mut [[u64; L]; K];
+    ps_frame_2::<N, V, O, K, L, KS>(ctx, sym, bases);
+}
+
+#[inline(never)]
+fn ps_frame_2<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    sym: &mut [[u64; L]; KS],
+    bases: &mut PsBases<L, K>,
+) {
+    // Written by the walk before it is read; only ever used via pointers.
+    let mut chunk = MaybeUninit::<PsChunk<L, K>>::uninit();
+    bases[2] = chunk.as_mut_ptr() as *mut [[u64; L]; K];
+    ps_frame_3::<N, V, O, K, L, KS>(ctx, sym, bases);
+}
+
+#[inline(never)]
+fn ps_frame_3<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    sym: &mut [[u64; L]; KS],
+    bases: &mut PsBases<L, K>,
+) {
+    // Written by the walk before it is read; only ever used via pointers.
+    let mut chunk = MaybeUninit::<PsChunk<L, K>>::uninit();
+    bases[3] = chunk.as_mut_ptr() as *mut [[u64; L]; K];
+    ps_frame_4::<N, V, O, K, L, KS>(ctx, sym, bases);
+}
+
+#[inline(never)]
+fn ps_frame_4<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    sym: &mut [[u64; L]; KS],
+    bases: &mut PsBases<L, K>,
+) {
+    // Written by the walk before it is read; only ever used via pointers.
+    let mut chunk = MaybeUninit::<PsChunk<L, K>>::uninit();
+    bases[4] = chunk.as_mut_ptr() as *mut [[u64; L]; K];
+    ps_frame_5::<N, V, O, K, L, KS>(ctx, sym, bases);
+}
+
+#[inline(never)]
+fn ps_frame_5<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    sym: &mut [[u64; L]; KS],
+    bases: &mut PsBases<L, K>,
+) {
+    // Written by the walk before it is read; only ever used via pointers.
+    let mut chunk = MaybeUninit::<PsChunk<L, K>>::uninit();
+    bases[5] = chunk.as_mut_ptr() as *mut [[u64; L]; K];
+    walk_then_slots::<N, V, O, K, L, KS>(ctx, sym, bases);
+}
+
+#[inline(never)]
+fn walk_then_slots<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    sym: &mut [[u64; L]; KS],
+    bases: &mut PsBases<L, K>,
+) {
+    // The slot stage groups PS rows r by s_a[r] exactly as the walk groups
+    // key columns j by s_c[j] — the same permutation of 0..n — so the walk's
+    // counting sort fills both lists.
+    let mut mem = MaybeUninit::<RowGroups<N, K>>::uninit();
+    let rows = zero_in_place(&mut mem);
+    groups_frame::<N, V, O, K, L, KS>(ctx, bases, rows);
+    trace();
+    slots_frame::<N, K, L, KS>(rows, sym);
+}
+
+/// Per signature vector `a`: the `PS` rows sorted by the chain position of
+/// `s_a[r]` (row pointers), plus each chain position's start — the same
+/// order as `Groups` (filled alongside it).
+struct RowGroups<const N: usize, const K: usize> {
+    rows: [[*const u8; N]; K],
+    start: [[u16; 16]; K],
+}
+
+/// Every symmetric slot `{a, c}` (`a ≤ c`, slot `c(c+1)/2 + a`): the bins
+/// that would collect `PS[r][c]` at `s_a[r]` and `PS[r][a]` at `s_c[r]`,
+/// consumed group by group straight into one accumulator. On SBF each slot
+/// is its own kernel from `asm/sps_slot.s` (column offsets as immediates).
+#[inline(never)]
+fn slots_frame<const N: usize, const K: usize, const L: usize, const KS: usize>(
+    g: &RowGroups<N, K>,
+    sym: &mut [[u64; L]; KS],
+) {
+    let mut range = [[[core::ptr::null::<*const u8>(); 2]; 15]; K];
+    for a in 0..K {
+        let base = g.rows[a].as_ptr();
+        for p in 0..15 {
+            range[a][p] = unsafe {
+                [
+                    base.add(g.start[a][p] as usize),
+                    base.add(g.start[a][p + 1] as usize),
+                ]
+            };
+        }
+    }
+    let mut slot = 0;
+    for c in 0..K {
+        for a in 0..=c {
+            sps_slot::<K, L>(a, c, slot, &range[a], &range[c], &mut sym[slot]);
+            slot += 1;
         }
     }
 }
 
-#[inline(never)]
-fn slot_frame_0<
-    const N: usize,
-    const V: usize,
-    const O: usize,
-    const K: usize,
-    const L: usize,
-    const KS: usize,
->(
-    ctx: &Ctx<N, K, L>,
-    sym: &mut [[u64; L]; KS],
+#[inline(always)]
+fn sps_slot<const K: usize, const L: usize>(
+    a: usize,
+    c: usize,
+    slot: usize,
+    ra: &[Range; 15],
+    rc: &[Range; 15],
+    out: &mut [u64; L],
 ) {
-    let mut b0_mem = MaybeUninit::<SlotBins<L>>::uninit();
-    let b0 = zero_in_place(&mut b0_mem);
-    slot_frame_1::<N, V, O, K, L, KS>(ctx, sym, b0);
-    collapse(b0, sym, 0);
-}
-
-#[inline(never)]
-fn slot_frame_1<
-    const N: usize,
-    const V: usize,
-    const O: usize,
-    const K: usize,
-    const L: usize,
-    const KS: usize,
->(
-    ctx: &Ctx<N, K, L>,
-    sym: &mut [[u64; L]; KS],
-    b0: &mut SlotBins<L>,
-) {
-    let mut b1_mem = MaybeUninit::<SlotBins<L>>::uninit();
-    let b1 = zero_in_place(&mut b1_mem);
-    slot_frame_2::<N, V, O, K, L, KS>(ctx, sym, b0, b1);
-    collapse(b1, sym, SLOTS_PER_FRAME);
-}
-
-#[inline(never)]
-fn slot_frame_2<
-    const N: usize,
-    const V: usize,
-    const O: usize,
-    const K: usize,
-    const L: usize,
-    const KS: usize,
->(
-    ctx: &Ctx<N, K, L>,
-    sym: &mut [[u64; L]; KS],
-    b0: &mut SlotBins<L>,
-    b1: &mut SlotBins<L>,
-) {
-    let mut b2_mem = MaybeUninit::<SlotBins<L>>::uninit();
-    let b2 = zero_in_place(&mut b2_mem);
-    // Slot `i` lives in frame `i / 5`, position `i % 5`.
-    let mut slots = [core::ptr::null_mut::<[u64; L]>(); KS];
-    for i in 0..KS {
-        let frame = match i / SLOTS_PER_FRAME {
-            0 => b0.as_mut_ptr(),
-            1 => b1.as_mut_ptr(),
-            _ => b2.as_mut_ptr(),
-        };
-        slots[i] = unsafe { frame.add(i % SLOTS_PER_FRAME) } as *mut [u64; L];
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    {
+        unsafe extern "C" {
+            static mayo_sps_slot_kernels:
+                [unsafe extern "C" fn(*const Range, *const Range, *mut u64); 15];
+        }
+        let _ = (a, c);
+        // SAFETY: L = 4, k = 5; ranges point into live row lists.
+        unsafe { (mayo_sps_slot_kernels[slot])(ra.as_ptr(), rc.as_ptr(), out.as_mut_ptr()) };
     }
-    groups_frame::<N, V, O, K, L, KS>(ctx, &slots);
-    collapse(b2, sym, 2 * SLOTS_PER_FRAME);
+    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+    {
+        use crate::gf16::{mul_x, mul_x_inv};
+        let _ = slot;
+        let add = |acc: &mut [u64; L], [mut cur, end]: Range, col: usize| {
+            while cur < end {
+                // SAFETY: row pointers into PS; column `col` is 32·col in.
+                let v = unsafe { &*((*cur).add(col * 8 * L) as *const [u64; L]) };
+                for l in 0..L {
+                    acc[l] ^= v[l];
+                }
+                cur = unsafe { cur.add(1) };
+            }
+        };
+        let group = |acc: &mut [u64; L], p: usize| {
+            add(acc, ra[p], c);
+            if a != c {
+                add(acc, rc[p], a);
+            }
+        };
+        let mut x_inv = [0u64; L];
+        for p in 0..8 {
+            mul_x_inv(&mut x_inv);
+            group(&mut x_inv, p);
+        }
+        let mut x = [0u64; L];
+        for p in 8..15 {
+            mul_x(&mut x);
+            group(&mut x, p);
+        }
+        mul_x(&mut x);
+        for l in 0..L {
+            out[l] = x_inv[l] ^ x[l];
+        }
+    }
 }
 
 /// Position of bin value `v` in the `multiply_bins` chains: the `x⁻¹`
@@ -394,7 +559,8 @@ fn groups_frame<
     const KS: usize,
 >(
     ctx: &Ctx<N, K, L>,
-    slots: &[*mut [u64; L]; KS],
+    bases: &PsBases<L, K>,
+    rows: &mut RowGroups<N, K>,
 ) {
     let mut mem = MaybeUninit::<Groups<N, K>>::uninit();
     let g = zero_in_place(&mut mem);
@@ -408,13 +574,16 @@ fn groups_frame<
             start[p + 1] += start[p];
         }
         g.start[c].copy_from_slice(&start[..16]);
+        rows.start[c].copy_from_slice(&start[..16]);
         for j in 0..N {
             let p = CHAIN_POS[ctx.s[c][j] as usize & 15] as usize;
-            g.cols[c][start[p] as usize] = unsafe { epk.add(cell_index(0, j) * 8 * L) };
+            let at = start[p] as usize;
+            g.cols[c][at] = unsafe { epk.add(cell_index(0, j) * 8 * L) };
+            rows.rows[c][at] = ps_row(bases, j) as *const u8;
             start[p] += 1;
         }
     }
-    row_frame::<N, V, O, K, L, KS>(ctx, slots, g);
+    row_frame::<N, V, O, K, L, KS>(ctx, bases, g);
 }
 
 /// The pass over `P`: for every row, `PS[r][·]` by streamed groups, λ[r]
@@ -429,7 +598,7 @@ fn row_frame<
     const KS: usize,
 >(
     ctx: &Ctx<N, K, L>,
-    slots: &[*mut [u64; L]; KS],
+    bases: &PsBases<L, K>,
     g: &Groups<N, K>,
 ) {
     // Group ranges as pointers into `g.cols`.
@@ -445,8 +614,9 @@ fn row_frame<
             };
         }
     }
-    let mut ps = [[0u64; L]; K];
     for r in 0..N {
+        // SAFETY: this frame's row r of PS; written here, read after the walk.
+        let ps = unsafe { &mut *ps_row(bases, r) };
         for c in 0..K {
             ps_col::<L>(r, &range[c], &mut ps[c]);
             // Column r leaves its group (it is the group's smallest live j).
@@ -465,70 +635,6 @@ fn row_frame<
         let lam = to_bitsliced(&lam);
         for l in 0..L {
             ps[0][l] ^= lam[l];
-        }
-
-        sps_fan::<N, K, L, KS>(ctx.s, r, &ps, slots);
-    }
-}
-
-/// Symmetric SPS fan for row `r`: slot `{a, c}` (`a ≤ c`, slot
-/// `c(c+1)/2 + a`) gets `PS[r][c]` in bin `s_a[r]` and, off the diagonal,
-/// `PS[r][a]` in bin `s_c[r]`. On SBF this is `asm/sps_fan.s` (k = 5).
-#[inline(always)]
-fn sps_fan<const N: usize, const K: usize, const L: usize, const KS: usize>(
-    s: &[[u8; N]; K],
-    r: usize,
-    ps: &[[u64; L]; K],
-    slots: &[*mut [u64; L]; KS],
-) {
-    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
-    {
-        unsafe extern "C" {
-            fn mayo_sps_fan(ps: *const u64, slots: *const *mut [u64; 4], off: *const u64);
-        }
-        const {
-            assert!(
-                K == 5 && L == 4 && KS == 15,
-                "asm/sps_fan.s is generated for k = 5"
-            )
-        };
-        let mut off = [0u64; K];
-        for a in 0..K {
-            off[a] = (s[a][r] as u64 & 15) * (8 * L as u64);
-        }
-        // SAFETY: slots point at 16-bin sets; offsets select one bin each.
-        unsafe {
-            mayo_sps_fan(
-                ps.as_ptr() as *const u64,
-                slots.as_ptr() as *const *mut [u64; 4],
-                off.as_ptr(),
-            )
-        };
-    }
-    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-    {
-        let mut off = [0usize; K];
-        for a in 0..K {
-            off[a] = s[a][r] as usize & 15;
-        }
-        let mut slot = 0;
-        for c in 0..K {
-            for a in 0..=c {
-                let set = slots[slot];
-                unsafe {
-                    let b = &mut *set.add(off[a]);
-                    for l in 0..L {
-                        b[l] ^= ps[c][l];
-                    }
-                    if a != c {
-                        let b = &mut *set.add(off[c]);
-                        for l in 0..L {
-                            b[l] ^= ps[a][l];
-                        }
-                    }
-                }
-                slot += 1;
-            }
         }
     }
 }
