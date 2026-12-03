@@ -11,7 +11,8 @@ rows r with chain position p for s_a[r] (row pointers). Slot {a, c} is
 Σ_v v·bins[v] for the bins that would collect PS[r][c] at s_a[r] and
 PS[r][a] at s_c[r]; bin v is a's group v read at column c plus c's group v
 read at column a, so — as `ps_col` — the multiply_bins chains consume the
-groups straight into one accumulator. Column offsets 32c / 32a are load
+groups straight into one accumulator (chains joined in registers, as
+`gen_pscol.py`). Column offsets 32c / 32a are load
 immediates. On the diagonal only a's groups are read.
 
 Registers: r1 ra, r2 rc, r3/r4 cursor/end, r5 row pointer, r0 temporary,
@@ -71,12 +72,10 @@ def kernel(a, c):
         if p:
             acc = mul_x_inv(acc)
         group(acc, p)
-    emit("    ldxdw r3, [r10 - 8]")
-    for k in range(4):
-        emit(f"    stxdw [r3 + {8 * k}], {acc[k]}")
-    acc = ["r6", "r7", "r8", "r9"]
-    for reg in acc:
-        emit(f"    mov64 {reg}, 0")
+    # Join the chains in registers: the x chain multiplies its start by x
+    # seven times, so starting it from x⁻⁷·A ends at A + x·B.
+    for _ in range(7):
+        acc = mul_x_inv(acc)
     for p in range(8, 15):
         if p > 8:
             acc = mul_x(acc)
@@ -84,9 +83,7 @@ def kernel(a, c):
     acc = mul_x(acc)
     emit("    ldxdw r3, [r10 - 8]")
     for k in range(4):
-        emit(f"    ldxdw r0, [r3 + {8 * k}]")
-        emit(f"    xor64 r0, {acc[k]}")
-        emit(f"    stxdw [r3 + {8 * k}], r0")
+        emit(f"    stxdw [r3 + {8 * k}], {acc[k]}")
     emit("    exit")
 
 

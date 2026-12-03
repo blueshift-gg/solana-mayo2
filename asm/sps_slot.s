@@ -143,147 +143,137 @@ mayo_sps_slot_0_0:
     add64 r3, 8
     jlt r3, r4, .S00_7l
 .S00_7s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S00_8s
 .S00_8l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S00_8l
 .S00_8s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S00_9s
 .S00_9l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S00_9l
 .S00_9s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S00_10s
 .S00_10l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S00_10l
 .S00_10s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S00_11s
 .S00_11l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 16]
     xor64 r9, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r6, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S00_11l
 .S00_11s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S00_12s
 .S00_12l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S00_12l
 .S00_12s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S00_13s
 .S00_13l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S00_13l
 .S00_13s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S00_14s
 .S00_14l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S00_14l
 .S00_14s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_0_1
     .type mayo_sps_slot_0_1,@function
@@ -556,28 +546,26 @@ mayo_sps_slot_0_1:
     add64 r3, 8
     jlt r3, r4, .S01_15l
 .S01_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S01_16s
 .S01_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S01_16l
 .S01_16s:
@@ -587,30 +575,30 @@ mayo_sps_slot_0_1:
 .S01_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S01_17l
 .S01_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S01_18s
 .S01_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S01_18l
 .S01_18s:
@@ -620,30 +608,30 @@ mayo_sps_slot_0_1:
 .S01_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S01_19l
 .S01_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S01_20s
 .S01_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S01_20l
 .S01_20s:
@@ -653,30 +641,30 @@ mayo_sps_slot_0_1:
 .S01_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S01_21l
 .S01_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S01_22s
 .S01_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 48]
     xor64 r9, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r6, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S01_22l
 .S01_22s:
@@ -686,30 +674,30 @@ mayo_sps_slot_0_1:
 .S01_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 16]
     xor64 r9, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r6, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S01_23l
 .S01_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S01_24s
 .S01_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S01_24l
 .S01_24s:
@@ -719,30 +707,30 @@ mayo_sps_slot_0_1:
 .S01_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S01_25l
 .S01_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S01_26s
 .S01_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S01_26l
 .S01_26s:
@@ -752,30 +740,30 @@ mayo_sps_slot_0_1:
 .S01_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S01_27l
 .S01_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S01_28s
 .S01_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S01_28l
 .S01_28s:
@@ -785,30 +773,22 @@ mayo_sps_slot_0_1:
 .S01_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S01_29l
 .S01_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_1_1
     .type mayo_sps_slot_1_1,@function
@@ -953,147 +933,137 @@ mayo_sps_slot_1_1:
     add64 r3, 8
     jlt r3, r4, .S11_7l
 .S11_7s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S11_8s
 .S11_8l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S11_8l
 .S11_8s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S11_9s
 .S11_9l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S11_9l
 .S11_9s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S11_10s
 .S11_10l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S11_10l
 .S11_10s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S11_11s
 .S11_11l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 48]
     xor64 r9, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r6, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S11_11l
 .S11_11s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S11_12s
 .S11_12l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S11_12l
 .S11_12s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S11_13s
 .S11_13l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S11_13l
 .S11_13s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S11_14s
 .S11_14l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S11_14l
 .S11_14s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_0_2
     .type mayo_sps_slot_0_2,@function
@@ -1366,28 +1336,26 @@ mayo_sps_slot_0_2:
     add64 r3, 8
     jlt r3, r4, .S02_15l
 .S02_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S02_16s
 .S02_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S02_16l
 .S02_16s:
@@ -1397,30 +1365,30 @@ mayo_sps_slot_0_2:
 .S02_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S02_17l
 .S02_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S02_18s
 .S02_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S02_18l
 .S02_18s:
@@ -1430,30 +1398,30 @@ mayo_sps_slot_0_2:
 .S02_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S02_19l
 .S02_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S02_20s
 .S02_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S02_20l
 .S02_20s:
@@ -1463,30 +1431,30 @@ mayo_sps_slot_0_2:
 .S02_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S02_21l
 .S02_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S02_22s
 .S02_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 80]
     xor64 r9, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r6, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S02_22l
 .S02_22s:
@@ -1496,30 +1464,30 @@ mayo_sps_slot_0_2:
 .S02_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 16]
     xor64 r9, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r6, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S02_23l
 .S02_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S02_24s
 .S02_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S02_24l
 .S02_24s:
@@ -1529,30 +1497,30 @@ mayo_sps_slot_0_2:
 .S02_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S02_25l
 .S02_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S02_26s
 .S02_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S02_26l
 .S02_26s:
@@ -1562,30 +1530,30 @@ mayo_sps_slot_0_2:
 .S02_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S02_27l
 .S02_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S02_28s
 .S02_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S02_28l
 .S02_28s:
@@ -1595,30 +1563,22 @@ mayo_sps_slot_0_2:
 .S02_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S02_29l
 .S02_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_1_2
     .type mayo_sps_slot_1_2,@function
@@ -1891,28 +1851,26 @@ mayo_sps_slot_1_2:
     add64 r3, 8
     jlt r3, r4, .S12_15l
 .S12_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S12_16s
 .S12_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S12_16l
 .S12_16s:
@@ -1922,30 +1880,30 @@ mayo_sps_slot_1_2:
 .S12_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S12_17l
 .S12_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S12_18s
 .S12_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S12_18l
 .S12_18s:
@@ -1955,30 +1913,30 @@ mayo_sps_slot_1_2:
 .S12_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S12_19l
 .S12_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S12_20s
 .S12_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S12_20l
 .S12_20s:
@@ -1988,30 +1946,30 @@ mayo_sps_slot_1_2:
 .S12_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S12_21l
 .S12_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S12_22s
 .S12_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 80]
     xor64 r9, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r6, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S12_22l
 .S12_22s:
@@ -2021,30 +1979,30 @@ mayo_sps_slot_1_2:
 .S12_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 48]
     xor64 r9, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r6, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S12_23l
 .S12_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S12_24s
 .S12_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S12_24l
 .S12_24s:
@@ -2054,30 +2012,30 @@ mayo_sps_slot_1_2:
 .S12_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S12_25l
 .S12_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S12_26s
 .S12_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S12_26l
 .S12_26s:
@@ -2087,30 +2045,30 @@ mayo_sps_slot_1_2:
 .S12_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S12_27l
 .S12_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S12_28s
 .S12_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S12_28l
 .S12_28s:
@@ -2120,30 +2078,22 @@ mayo_sps_slot_1_2:
 .S12_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S12_29l
 .S12_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_2_2
     .type mayo_sps_slot_2_2,@function
@@ -2288,147 +2238,137 @@ mayo_sps_slot_2_2:
     add64 r3, 8
     jlt r3, r4, .S22_7l
 .S22_7s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S22_8s
 .S22_8l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S22_8l
 .S22_8s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S22_9s
 .S22_9l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S22_9l
 .S22_9s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S22_10s
 .S22_10l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S22_10l
 .S22_10s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S22_11s
 .S22_11l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 80]
     xor64 r9, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r6, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S22_11l
 .S22_11s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S22_12s
 .S22_12l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S22_12l
 .S22_12s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S22_13s
 .S22_13l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S22_13l
 .S22_13s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S22_14s
 .S22_14l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S22_14l
 .S22_14s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_0_3
     .type mayo_sps_slot_0_3,@function
@@ -2701,28 +2641,26 @@ mayo_sps_slot_0_3:
     add64 r3, 8
     jlt r3, r4, .S03_15l
 .S03_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S03_16s
 .S03_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S03_16l
 .S03_16s:
@@ -2732,30 +2670,30 @@ mayo_sps_slot_0_3:
 .S03_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S03_17l
 .S03_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S03_18s
 .S03_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S03_18l
 .S03_18s:
@@ -2765,30 +2703,30 @@ mayo_sps_slot_0_3:
 .S03_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S03_19l
 .S03_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S03_20s
 .S03_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S03_20l
 .S03_20s:
@@ -2798,30 +2736,30 @@ mayo_sps_slot_0_3:
 .S03_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S03_21l
 .S03_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S03_22s
 .S03_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 112]
     xor64 r9, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r6, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S03_22l
 .S03_22s:
@@ -2831,30 +2769,30 @@ mayo_sps_slot_0_3:
 .S03_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 16]
     xor64 r9, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r6, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S03_23l
 .S03_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S03_24s
 .S03_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S03_24l
 .S03_24s:
@@ -2864,30 +2802,30 @@ mayo_sps_slot_0_3:
 .S03_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S03_25l
 .S03_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S03_26s
 .S03_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S03_26l
 .S03_26s:
@@ -2897,30 +2835,30 @@ mayo_sps_slot_0_3:
 .S03_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S03_27l
 .S03_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S03_28s
 .S03_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S03_28l
 .S03_28s:
@@ -2930,30 +2868,22 @@ mayo_sps_slot_0_3:
 .S03_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S03_29l
 .S03_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_1_3
     .type mayo_sps_slot_1_3,@function
@@ -3226,28 +3156,26 @@ mayo_sps_slot_1_3:
     add64 r3, 8
     jlt r3, r4, .S13_15l
 .S13_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S13_16s
 .S13_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S13_16l
 .S13_16s:
@@ -3257,30 +3185,30 @@ mayo_sps_slot_1_3:
 .S13_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S13_17l
 .S13_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S13_18s
 .S13_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S13_18l
 .S13_18s:
@@ -3290,30 +3218,30 @@ mayo_sps_slot_1_3:
 .S13_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S13_19l
 .S13_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S13_20s
 .S13_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S13_20l
 .S13_20s:
@@ -3323,30 +3251,30 @@ mayo_sps_slot_1_3:
 .S13_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S13_21l
 .S13_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S13_22s
 .S13_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 112]
     xor64 r9, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r6, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S13_22l
 .S13_22s:
@@ -3356,30 +3284,30 @@ mayo_sps_slot_1_3:
 .S13_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 48]
     xor64 r9, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r6, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S13_23l
 .S13_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S13_24s
 .S13_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S13_24l
 .S13_24s:
@@ -3389,30 +3317,30 @@ mayo_sps_slot_1_3:
 .S13_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S13_25l
 .S13_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S13_26s
 .S13_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S13_26l
 .S13_26s:
@@ -3422,30 +3350,30 @@ mayo_sps_slot_1_3:
 .S13_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S13_27l
 .S13_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S13_28s
 .S13_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S13_28l
 .S13_28s:
@@ -3455,30 +3383,22 @@ mayo_sps_slot_1_3:
 .S13_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S13_29l
 .S13_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_2_3
     .type mayo_sps_slot_2_3,@function
@@ -3751,28 +3671,26 @@ mayo_sps_slot_2_3:
     add64 r3, 8
     jlt r3, r4, .S23_15l
 .S23_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S23_16s
 .S23_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S23_16l
 .S23_16s:
@@ -3782,30 +3700,30 @@ mayo_sps_slot_2_3:
 .S23_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S23_17l
 .S23_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S23_18s
 .S23_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S23_18l
 .S23_18s:
@@ -3815,30 +3733,30 @@ mayo_sps_slot_2_3:
 .S23_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S23_19l
 .S23_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S23_20s
 .S23_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S23_20l
 .S23_20s:
@@ -3848,30 +3766,30 @@ mayo_sps_slot_2_3:
 .S23_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S23_21l
 .S23_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S23_22s
 .S23_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 112]
     xor64 r9, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r6, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S23_22l
 .S23_22s:
@@ -3881,30 +3799,30 @@ mayo_sps_slot_2_3:
 .S23_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 80]
     xor64 r9, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r6, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S23_23l
 .S23_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S23_24s
 .S23_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S23_24l
 .S23_24s:
@@ -3914,30 +3832,30 @@ mayo_sps_slot_2_3:
 .S23_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S23_25l
 .S23_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S23_26s
 .S23_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S23_26l
 .S23_26s:
@@ -3947,30 +3865,30 @@ mayo_sps_slot_2_3:
 .S23_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S23_27l
 .S23_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S23_28s
 .S23_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S23_28l
 .S23_28s:
@@ -3980,30 +3898,22 @@ mayo_sps_slot_2_3:
 .S23_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S23_29l
 .S23_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_3_3
     .type mayo_sps_slot_3_3,@function
@@ -4148,147 +4058,137 @@ mayo_sps_slot_3_3:
     add64 r3, 8
     jlt r3, r4, .S33_7l
 .S33_7s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S33_8s
 .S33_8l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S33_8l
 .S33_8s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S33_9s
 .S33_9l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S33_9l
 .S33_9s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S33_10s
 .S33_10l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S33_10l
 .S33_10s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S33_11s
 .S33_11l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 112]
     xor64 r9, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r6, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S33_11l
 .S33_11s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S33_12s
 .S33_12l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S33_12l
 .S33_12s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S33_13s
 .S33_13l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S33_13l
 .S33_13s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S33_14s
 .S33_14l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S33_14l
 .S33_14s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_0_4
     .type mayo_sps_slot_0_4,@function
@@ -4561,28 +4461,26 @@ mayo_sps_slot_0_4:
     add64 r3, 8
     jlt r3, r4, .S04_15l
 .S04_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S04_16s
 .S04_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S04_16l
 .S04_16s:
@@ -4592,30 +4490,30 @@ mayo_sps_slot_0_4:
 .S04_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S04_17l
 .S04_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S04_18s
 .S04_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S04_18l
 .S04_18s:
@@ -4625,30 +4523,30 @@ mayo_sps_slot_0_4:
 .S04_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S04_19l
 .S04_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S04_20s
 .S04_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S04_20l
 .S04_20s:
@@ -4658,30 +4556,30 @@ mayo_sps_slot_0_4:
 .S04_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S04_21l
 .S04_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S04_22s
 .S04_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 144]
     xor64 r9, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r6, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S04_22l
 .S04_22s:
@@ -4691,30 +4589,30 @@ mayo_sps_slot_0_4:
 .S04_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 16]
     xor64 r9, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r6, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S04_23l
 .S04_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S04_24s
 .S04_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S04_24l
 .S04_24s:
@@ -4724,30 +4622,30 @@ mayo_sps_slot_0_4:
 .S04_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 16]
     xor64 r8, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r9, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S04_25l
 .S04_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S04_26s
 .S04_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S04_26l
 .S04_26s:
@@ -4757,30 +4655,30 @@ mayo_sps_slot_0_4:
 .S04_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 16]
     xor64 r7, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r8, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S04_27l
 .S04_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S04_28s
 .S04_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S04_28l
 .S04_28s:
@@ -4790,30 +4688,22 @@ mayo_sps_slot_0_4:
 .S04_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 0]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 8]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 16]
     xor64 r6, r0
-    ldxdw r0, [r5 + 24]
+    ldxdw r0, [r5 + 8]
     xor64 r7, r0
+    ldxdw r0, [r5 + 16]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 24]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S04_29l
 .S04_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_1_4
     .type mayo_sps_slot_1_4,@function
@@ -5086,28 +4976,26 @@ mayo_sps_slot_1_4:
     add64 r3, 8
     jlt r3, r4, .S14_15l
 .S14_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S14_16s
 .S14_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S14_16l
 .S14_16s:
@@ -5117,30 +5005,30 @@ mayo_sps_slot_1_4:
 .S14_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S14_17l
 .S14_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S14_18s
 .S14_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S14_18l
 .S14_18s:
@@ -5150,30 +5038,30 @@ mayo_sps_slot_1_4:
 .S14_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S14_19l
 .S14_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S14_20s
 .S14_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S14_20l
 .S14_20s:
@@ -5183,30 +5071,30 @@ mayo_sps_slot_1_4:
 .S14_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S14_21l
 .S14_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S14_22s
 .S14_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 144]
     xor64 r9, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r6, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S14_22l
 .S14_22s:
@@ -5216,30 +5104,30 @@ mayo_sps_slot_1_4:
 .S14_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 48]
     xor64 r9, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r6, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S14_23l
 .S14_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S14_24s
 .S14_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S14_24l
 .S14_24s:
@@ -5249,30 +5137,30 @@ mayo_sps_slot_1_4:
 .S14_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 48]
     xor64 r8, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r9, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S14_25l
 .S14_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S14_26s
 .S14_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S14_26l
 .S14_26s:
@@ -5282,30 +5170,30 @@ mayo_sps_slot_1_4:
 .S14_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 48]
     xor64 r7, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r8, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S14_27l
 .S14_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S14_28s
 .S14_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S14_28l
 .S14_28s:
@@ -5315,30 +5203,22 @@ mayo_sps_slot_1_4:
 .S14_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 32]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 40]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 48]
     xor64 r6, r0
-    ldxdw r0, [r5 + 56]
+    ldxdw r0, [r5 + 40]
     xor64 r7, r0
+    ldxdw r0, [r5 + 48]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 56]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S14_29l
 .S14_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_2_4
     .type mayo_sps_slot_2_4,@function
@@ -5611,28 +5491,26 @@ mayo_sps_slot_2_4:
     add64 r3, 8
     jlt r3, r4, .S24_15l
 .S24_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S24_16s
 .S24_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S24_16l
 .S24_16s:
@@ -5642,30 +5520,30 @@ mayo_sps_slot_2_4:
 .S24_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S24_17l
 .S24_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S24_18s
 .S24_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S24_18l
 .S24_18s:
@@ -5675,30 +5553,30 @@ mayo_sps_slot_2_4:
 .S24_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S24_19l
 .S24_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S24_20s
 .S24_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S24_20l
 .S24_20s:
@@ -5708,30 +5586,30 @@ mayo_sps_slot_2_4:
 .S24_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S24_21l
 .S24_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S24_22s
 .S24_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 144]
     xor64 r9, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r6, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S24_22l
 .S24_22s:
@@ -5741,30 +5619,30 @@ mayo_sps_slot_2_4:
 .S24_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 80]
     xor64 r9, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r6, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S24_23l
 .S24_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S24_24s
 .S24_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S24_24l
 .S24_24s:
@@ -5774,30 +5652,30 @@ mayo_sps_slot_2_4:
 .S24_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 80]
     xor64 r8, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r9, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S24_25l
 .S24_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S24_26s
 .S24_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S24_26l
 .S24_26s:
@@ -5807,30 +5685,30 @@ mayo_sps_slot_2_4:
 .S24_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 80]
     xor64 r7, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r8, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S24_27l
 .S24_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S24_28s
 .S24_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S24_28l
 .S24_28s:
@@ -5840,30 +5718,22 @@ mayo_sps_slot_2_4:
 .S24_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 64]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 72]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 80]
     xor64 r6, r0
-    ldxdw r0, [r5 + 88]
+    ldxdw r0, [r5 + 72]
     xor64 r7, r0
+    ldxdw r0, [r5 + 80]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 88]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S24_29l
 .S24_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_3_4
     .type mayo_sps_slot_3_4,@function
@@ -6136,28 +6006,26 @@ mayo_sps_slot_3_4:
     add64 r3, 8
     jlt r3, r4, .S34_15l
 .S34_15s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S34_16s
 .S34_16l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S34_16l
 .S34_16s:
@@ -6167,30 +6035,30 @@ mayo_sps_slot_3_4:
 .S34_17l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S34_17l
 .S34_17s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S34_18s
 .S34_18l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S34_18l
 .S34_18s:
@@ -6200,30 +6068,30 @@ mayo_sps_slot_3_4:
 .S34_19l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S34_19l
 .S34_19s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S34_20s
 .S34_20l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S34_20l
 .S34_20s:
@@ -6233,30 +6101,30 @@ mayo_sps_slot_3_4:
 .S34_21l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S34_21l
 .S34_21s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S34_22s
 .S34_22l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 144]
     xor64 r9, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r6, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S34_22l
 .S34_22s:
@@ -6266,30 +6134,30 @@ mayo_sps_slot_3_4:
 .S34_23l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 112]
     xor64 r9, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r6, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S34_23l
 .S34_23s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S34_24s
 .S34_24l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S34_24l
 .S34_24s:
@@ -6299,30 +6167,30 @@ mayo_sps_slot_3_4:
 .S34_25l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 112]
     xor64 r8, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r9, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S34_25l
 .S34_25s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S34_26s
 .S34_26l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S34_26l
 .S34_26s:
@@ -6332,30 +6200,30 @@ mayo_sps_slot_3_4:
 .S34_27l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 112]
     xor64 r7, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r8, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S34_27l
 .S34_27s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S34_28s
 .S34_28l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S34_28l
 .S34_28s:
@@ -6365,30 +6233,22 @@ mayo_sps_slot_3_4:
 .S34_29l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 96]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 104]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 112]
     xor64 r6, r0
-    ldxdw r0, [r5 + 120]
+    ldxdw r0, [r5 + 104]
     xor64 r7, r0
+    ldxdw r0, [r5 + 112]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 120]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S34_29l
 .S34_29s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
     .globl mayo_sps_slot_4_4
     .type mayo_sps_slot_4_4,@function
@@ -6533,147 +6393,137 @@ mayo_sps_slot_4_4:
     add64 r3, 8
     jlt r3, r4, .S44_7l
 .S44_7s:
-    ldxdw r3, [r10 - 8]
-    stxdw [r3 + 0], r9
-    stxdw [r3 + 8], r6
-    stxdw [r3 + 16], r7
-    stxdw [r3 + 24], r8
-    mov64 r6, 0
-    mov64 r7, 0
-    mov64 r8, 0
-    mov64 r9, 0
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
+    xor64 r9, r8
+    xor64 r6, r9
+    xor64 r7, r6
+    xor64 r8, r7
     ldxdw r3, [r1 + 128]
     ldxdw r4, [r1 + 136]
     jge r3, r4, .S44_8s
 .S44_8l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S44_8l
 .S44_8s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 144]
     ldxdw r4, [r1 + 152]
     jge r3, r4, .S44_9s
 .S44_9l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S44_9l
 .S44_9s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 160]
     ldxdw r4, [r1 + 168]
     jge r3, r4, .S44_10s
 .S44_10l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S44_10l
 .S44_10s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r1 + 176]
     ldxdw r4, [r1 + 184]
     jge r3, r4, .S44_11s
 .S44_11l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 144]
     xor64 r9, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r6, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r7, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r8, r0
     add64 r3, 8
     jlt r3, r4, .S44_11l
 .S44_11s:
-    xor64 r7, r6
+    xor64 r9, r8
     ldxdw r3, [r1 + 192]
     ldxdw r4, [r1 + 200]
     jge r3, r4, .S44_12s
 .S44_12l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r7, r0
-    ldxdw r0, [r5 + 144]
     xor64 r8, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r9, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r6, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r7, r0
     add64 r3, 8
     jlt r3, r4, .S44_12l
 .S44_12s:
-    xor64 r6, r9
+    xor64 r8, r7
     ldxdw r3, [r1 + 208]
     ldxdw r4, [r1 + 216]
     jge r3, r4, .S44_13s
 .S44_13l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r6, r0
-    ldxdw r0, [r5 + 144]
     xor64 r7, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r8, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r9, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r6, r0
     add64 r3, 8
     jlt r3, r4, .S44_13l
 .S44_13s:
-    xor64 r9, r8
+    xor64 r7, r6
     ldxdw r3, [r1 + 224]
     ldxdw r4, [r1 + 232]
     jge r3, r4, .S44_14s
 .S44_14l:
     ldxdw r5, [r3 + 0]
     ldxdw r0, [r5 + 128]
-    xor64 r8, r0
-    ldxdw r0, [r5 + 136]
-    xor64 r9, r0
-    ldxdw r0, [r5 + 144]
     xor64 r6, r0
-    ldxdw r0, [r5 + 152]
+    ldxdw r0, [r5 + 136]
     xor64 r7, r0
+    ldxdw r0, [r5 + 144]
+    xor64 r8, r0
+    ldxdw r0, [r5 + 152]
+    xor64 r9, r0
     add64 r3, 8
     jlt r3, r4, .S44_14l
 .S44_14s:
-    xor64 r8, r7
+    xor64 r6, r9
     ldxdw r3, [r10 - 8]
-    ldxdw r0, [r3 + 0]
-    xor64 r0, r7
-    stxdw [r3 + 0], r0
-    ldxdw r0, [r3 + 8]
-    xor64 r0, r8
-    stxdw [r3 + 8], r0
-    ldxdw r0, [r3 + 16]
-    xor64 r0, r9
-    stxdw [r3 + 16], r0
-    ldxdw r0, [r3 + 24]
-    xor64 r0, r6
-    stxdw [r3 + 24], r0
+    stxdw [r3 + 0], r9
+    stxdw [r3 + 8], r6
+    stxdw [r3 + 16], r7
+    stxdw [r3 + 24], r8
     exit
 
     .section .rodata

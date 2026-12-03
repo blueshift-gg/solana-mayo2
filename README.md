@@ -8,7 +8,7 @@ L1), optimised for Solana SBF programs.
   reference-generated signatures verify, and the optimised engine agrees
   with a spec-mirror verifier on the **whole evaluated vector** for valid,
   random and tampered inputs.
-- **~445k CU per verify, one transaction**, reading the key straight out
+- **~435k CU per verify, one transaction**, reading the key straight out
   of its account — **no heap, no scratch account**: the verify's ~21 KiB of
   state lives on the SBF stack.
 - The 2 928-byte compact key goes on chain in **one TXv1 transaction**
@@ -35,7 +35,7 @@ SBPF v3, platform-tools v1.57), every instruction under the mainnet
 
 | operation                                   | cost                              |
 |---------------------------------------------|-----------------------------------|
-| verify (`Verify`, one transaction, no heap)  | **435k–457k CU**                  |
+| verify (`Verify`, one transaction, no heap)  | **426k–449k CU**                  |
 | key registration (`Register`, TXv1)          | 3 298 B transaction, 1.37M CU     |
 | key expansion (`Register` + 3 × `Expand`)    | 4 instructions, 5.31M CU total    |
 | verify transaction                           | 488 B                             |
@@ -46,18 +46,18 @@ Where verify's compute goes (KAT 0):
 | phase                                                     |   CU |
 |-----------------------------------------------------------|-----:|
 | 2 × SHAKE256 (digest, `t ‖ λ-seed`)                        |  20k |
-| `PS` by streamed groups: 18.7k cell visits + chain overhead | ~252k |
+| `PS` by streamed groups: 18.7k cell visits + chain overhead | ~247k |
 | λ: 172 AES-128 blocks (~645 CU each) + bit-slice           | ~111k |
 | 15 symmetric slots by streamed row groups                 |  ~25k |
-| glue, group sort, `compute_rhs` + compare                 |  ~20k |
+| AES key schedule, group sort, `compute_rhs`, glue          |  ~24k |
 
 A bit-sliced AES measured ~2× slower than a T-table kernel on SBF: its
 S-box circuit does not fit SBF's ten registers.
 
 ## On-chain flow
 
-The demo program (`program/`, ~3.5 MB — 3 MiB of AES byte-pair tables
-and the 86 per-row `ps_col` kernels) shows the intended shape.
+The demo program (`program/`, ~4.2 MB — 3 MiB of AES byte-pair tables
+and the 86 per-row walk kernels) shows the intended shape.
 Instruction data is `[tag][payload]`.
 
 1. **Register — one TXv1 transaction.** `SystemProgram::CreateAccount` for
@@ -73,7 +73,7 @@ Instruction data is `[tag][payload]`.
 
 A TXv1 transaction gets **0** loaded-accounts-data budget unless it asks:
 set `loaded_accounts_data_size_limit` to cover the key account plus the
-program (~3.6 MB with the AES tables), or it fails to load.
+program (~4.3 MB with the AES tables and per-row kernels), or it fails to load.
 
 ## Usage
 
@@ -152,8 +152,11 @@ each of the 5 signature vectors, a GF(16) scalar × vector product, then a
   - `ps_col` — the streamed-group accumulator, one loop per group with the
     accumulator registers renamed per group (LLVM rotated them with a `mov`
     per limb per cell), generated **once per row** (86 kernels, dispatched
-    through a table) so the row offset `32·r` is a load immediate. That
-    trades ~170 KB of program for −18k CU per verify;
+    through a table): each does all 5 columns with the row offset `32·r`
+    as a load immediate, steps the cursors column `r` leaves (offsets
+    precomputed by the sort), and joins the `x⁻¹` and `x` chains in
+    registers (the `x` chain starts from `x⁻⁷·A`, so nothing is parked in
+    memory);
   - `aes128` — **byte-pair** T-tables: each column's byte pairs `0‖1` and
     `2‖3` are kept as 16-bit indices shifted left by 4 (a form linear over
     XOR), so one `ldxw` indexes a 65 536-entry table whose 16-byte entry
