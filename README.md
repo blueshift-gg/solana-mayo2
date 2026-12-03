@@ -8,7 +8,7 @@ L1), optimised for Solana SBF programs.
   reference-generated signatures verify, and the optimised engine agrees
   with a spec-mirror verifier on the **whole evaluated vector** for valid,
   random and tampered inputs.
-- **~510k CU per verify, one transaction**, reading the key straight out
+- **~495k CU per verify, one transaction**, reading the key straight out
   of its account — **no heap, no scratch account**: the verify's ~14 KiB of
   state lives on the SBF stack.
 - The 2 928-byte compact key goes on chain in **one TXv1 transaction**
@@ -35,9 +35,9 @@ SBPF v3, platform-tools v1.57), every instruction under the mainnet
 
 | operation                                   | cost                              |
 |---------------------------------------------|-----------------------------------|
-| verify (`Verify`, one transaction, no heap)  | **500k–523k CU**                  |
+| verify (`Verify`, one transaction, no heap)  | **483k–505k CU**                  |
 | key registration (`Register`, TXv1)          | 3 298 B transaction, 1.37M CU     |
-| key expansion (`Register` + 4 × `Expand`)    | 5 instructions, 6.72M CU total    |
+| key expansion (`Register` + 4 × `Expand`)    | 5 instructions, 6.77M CU total    |
 | verify transaction                           | 488 B                             |
 | key account                                  | 119 744 B, 0.834 SOL rent (refundable on close) |
 
@@ -46,7 +46,7 @@ Where verify's compute goes (KAT 0):
 | phase                                                     |   CU |
 |-----------------------------------------------------------|-----:|
 | 2 × SHAKE256 (digest, `t ‖ λ-seed`)                        |  20k |
-| `PS` by streamed groups: 18.7k cell visits + chain overhead | ~270k |
+| `PS` by streamed groups: 18.7k cell visits + chain overhead | ~252k |
 | λ: 172 AES-128 blocks (~800 CU each) + bit-slice           | ~155k |
 | symmetric SPS fan                                         |  ~37k |
 | glue, slot collapse, `compute_rhs` + compare              |  ~15k |
@@ -56,7 +56,8 @@ S-box circuit does not fit SBF's ten registers.
 
 ## On-chain flow
 
-The demo program (`program/`, ~135 KB) shows the intended shape.
+The demo program (`program/`, ~300 KB — mostly the 86 per-row `ps_col`
+kernels) shows the intended shape.
 Instruction data is `[tag][payload]`.
 
 1. **Register — one TXv1 transaction.** `SystemProgram::CreateAccount` for
@@ -120,16 +121,17 @@ each of the 5 signature vectors, a GF(16) scalar × vector product, then a
   `multiply_bins` needs — becomes a register rename and one XOR instead of
   a ~40-op packed-nibble dance. The packed → bit-sliced transpose is four
   delta swaps per limb plus a 4×4 lane transpose.
-- **Row-major key.** The prepared key is the whole upper triangle of `P`,
-  row-major (`P2`'s columns appended to each `P1` row), so a row is one
-  base pointer.
+- **Column-major key.** The prepared key is the whole upper triangle of
+  `P`, column-major: cell `(r, j)` sits `32·r` bytes past column `j`'s
+  start, so the walk keeps one pointer per column and reaches any row with
+  a constant offset.
 - **Streamed groups instead of bins.** `PS[r][c] = Σ_v v·(Σ cells with
   s_c[j] = v)`. Per column, the key's columns are counting-sorted into the
   order the `multiply_bins` chains consume bin values, with a cursor per
   group that drops columns `< r` as the walk advances; each group's live
   cells stream straight into one register accumulator
   (`acc ← x⁻¹·acc + group`, then the `x` chain). No bins, no per-row
-  `multiply_bins`, 12 instructions per cell visit.
+  `multiply_bins`, 11 instructions per cell visit.
 - **Symmetric slots, nothing stored.** `compute_rhs` only ever reads
   `SPS[a][c] + SPS[c][a]`, so the `k²` contraction collapses to 15 slots
   sharing one bin set, and each row's `PS` fans straight into them. λ[r]
@@ -146,7 +148,9 @@ each of the 5 signature vectors, a GF(16) scalar × vector product, then a
   target only; host builds use the Rust versions they are generated from):
   - `ps_col` — the streamed-group accumulator, one loop per group with the
     accumulator registers renamed per group (LLVM rotated them with a `mov`
-    per limb per cell);
+    per limb per cell), generated **once per row** (86 kernels, dispatched
+    through a table) so the row offset `32·r` is a load immediate. That
+    trades ~170 KB of program for −18k CU per verify;
   - `aes128` — T-table AES with the state kept as *pre-scaled 16-bit
     lanes* (each byte × 8): ×8 is linear over XOR, so 8-byte table entries
     keep the state in that form and a lookup is `ldxh, add, ldxdw, xor`;

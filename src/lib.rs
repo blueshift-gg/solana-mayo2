@@ -150,7 +150,7 @@ macro_rules! mayo_variant {
             }
 
             /// Write the bit-sliced `P3` block of the prepared key (rows
-            /// `v..n` of the row-major upper triangle). Cheap; the first
+            /// `v..n` of the column-major upper triangle). Cheap; the first
             /// registration step.
             pub fn prepare_p3_into(&self, out: &mut [u8; $PREP_LEN]) -> Result<(), ProgramError> {
                 use params::$p::*;

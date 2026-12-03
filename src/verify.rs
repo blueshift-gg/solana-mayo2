@@ -5,16 +5,10 @@
 //! SHAKE256-derived target `t`. Ports `mayo_verify_epk` →
 //! `eval_public_map` → `m_calculate_PS_SPS` + `compute_rhs` from `mayo.c`.
 //!
-//! The expanded public key is three blocks of m-vecs (bit-sliced, see
-//! [`crate::gf16`]):
-//!
-//! - `P1` — upper-triangular `v × v`, row-major;
-//! - `P2` — dense `v × o`, row-major;
-//! - `P3` — upper-triangular `o × o`, row-major.
-//!
-//! Row `r` of the upper-triangular `n × n` matrix `P` therefore covers
-//! columns `r..n`: `P1[r, r..v] ‖ P2[r, 0..o]` for `r < v`, `P3[r-v, ..]`
-//! otherwise. With the `k` signature vectors `s_0..s_{k-1}`:
+//! The expanded public key is the upper-triangular `n × n` matrix
+//! `P = [P1 P2; 0 P3]` of bit-sliced m-vecs (see [`crate::gf16`]), stored
+//! column-major (see [`crate::expand`]); row `r` covers columns `r..n`.
+//! With the `k` signature vectors `s_0..s_{k-1}`:
 //!
 //! ```text
 //! PS[r][c]  = Σ_{j ≥ r} P[r][j] · s_c[j]          (+ λ[r] when c = 0)
@@ -54,7 +48,7 @@ use core::mem::{MaybeUninit, size_of};
 
 use crate::aes::{Aes128RoundKeys, aes128_ctr, aes128_key_schedule};
 use crate::codec::{MAX_T_ENC, decode_nibbles, shake256_digest, target_and_lambda_seed};
-use crate::expand::tri_index;
+use crate::expand::cell_index;
 use crate::gf16::{CHAIN_X, CHAIN_X_INV, mul_z_mod_f, multiply_bins, to_bitsliced};
 use crate::params::LAMBDA_SEED_BYTES;
 
@@ -305,7 +299,7 @@ fn slot_frame_2<
         };
         slots[i] = unsafe { frame.add(i % SLOTS_PER_FRAME) } as *mut [u64; L];
     }
-    row_frame::<N, V, O, K, L, KS>(ctx, &slots);
+    groups_frame::<N, V, O, K, L, KS>(ctx, &slots);
     collapse(b2, sym, 2 * SLOTS_PER_FRAME);
 }
 
@@ -327,63 +321,44 @@ const CHAIN_POS: [u8; 16] = {
     pos
 };
 
-/// Per column `c`: the key's columns `j` sorted by the chain position of
-/// `s_c[j]` (then ascending `j`), as byte offsets `32·j`, plus each chain
-/// position's start in that list.
+/// Per column `c`: pointers to the key's columns (cell `(0, j)`), sorted
+/// by the chain position of `s_c[j]` then ascending `j`, plus each chain
+/// position's start in that list. Cell `(r, j)` is `32·r` bytes past its
+/// column pointer (column-major key).
 struct Groups<const N: usize, const K: usize> {
-    offs: [[u16; N]; K],
+    cols: [[*const u8; N]; K],
     start: [[u16; 16]; K],
 }
 
-impl<const N: usize, const K: usize> Groups<N, K> {
-    #[inline(never)]
-    fn fill(&mut self, s: &[[u8; N]; K], cell_bytes: usize) {
-        for c in 0..K {
-            let mut start = [0u16; 17];
-            for j in 0..N {
-                start[CHAIN_POS[s[c][j] as usize & 15] as usize + 1] += 1;
-            }
-            for p in 0..16 {
-                start[p + 1] += start[p];
-            }
-            self.start[c].copy_from_slice(&start[..16]);
-            for j in 0..N {
-                let p = CHAIN_POS[s[c][j] as usize & 15] as usize;
-                self.offs[c][start[p] as usize] = (j * cell_bytes) as u16;
-                start[p] += 1;
-            }
-        }
-    }
-}
-
-/// Live range `[cursor, end)` of one group, as pointers into `Groups::offs`.
-/// Rows only ever need columns `j ≥ r`, and a group's smallest live column
-/// is dropped as the walk passes it, so the live range is exactly the cells
-/// of the current row whose bin is that position's value.
-type Range = [*const u16; 2];
+/// Live range `[cursor, end)` of one group, as pointers into
+/// `Groups::cols`. Rows only ever need columns `j ≥ r`, and a group's
+/// smallest live column is dropped as the walk passes it, so the live range
+/// is exactly the cells of the current row whose bin is that position's
+/// value.
+type Range = [*const *const u8; 2];
 
 /// `PS[r][c] = Σ_{j ≥ r} s_c[j]·P[r][j]` without bins: the `multiply_bins`
 /// chains consume each group's live cells straight into one accumulator
-/// (`acc ← x⁻¹·acc + Σ group`, then the `x` chain). `row + off` is cell
-/// `(r, j)` for a live offset `off = 32·j`. On SBF this is the
-/// hand-scheduled `asm/ps_col.s`.
+/// (`acc ← x⁻¹·acc + Σ group`, then the `x` chain). On SBF this is row
+/// `r`'s hand-scheduled kernel from `asm/ps_col.s`, which has the row
+/// offset `32·r` baked into its load immediates.
 #[inline(always)]
-fn ps_col<const L: usize>(row: *const u8, range: &[Range; 15], out: &mut [u64; L]) {
+fn ps_col<const L: usize>(r: usize, range: &[Range; 15], out: &mut [u64; L]) {
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     {
         unsafe extern "C" {
-            fn mayo_ps_col(row: *const u8, range: *const Range, out: *mut u64);
+            static mayo_ps_col_rows: [unsafe extern "C" fn(*const Range, *mut u64); 86];
         }
-        // SAFETY: L = 4; the ranges point into live offset lists.
-        unsafe { mayo_ps_col(row, range.as_ptr(), out.as_mut_ptr()) };
+        // SAFETY: L = 4, r < 86; the ranges point into live column lists.
+        unsafe { (mayo_ps_col_rows[r])(range.as_ptr(), out.as_mut_ptr()) };
     }
     #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
     {
         use crate::gf16::{mul_x, mul_x_inv};
         let add_group = |acc: &mut [u64; L], [mut cur, end]: Range| {
             while cur < end {
-                // SAFETY: live offsets are columns j ≥ r of this row.
-                let cell = unsafe { &*(row.add(*cur as usize) as *const [u64; L]) };
+                // SAFETY: live columns j ≥ r hold cell (r, j) at +32·r.
+                let cell = unsafe { &*((*cur).add(r * 8 * L) as *const [u64; L]) };
                 for l in 0..L {
                     acc[l] ^= cell[l];
                 }
@@ -407,6 +382,41 @@ fn ps_col<const L: usize>(row: *const u8, range: &[Range; 15], out: &mut [u64; L
     }
 }
 
+/// Owns the column lists (`k·n` pointers, 3.4 KiB) so the row frame below
+/// stays under the 4 KiB frame cap.
+#[inline(never)]
+fn groups_frame<
+    const N: usize,
+    const V: usize,
+    const O: usize,
+    const K: usize,
+    const L: usize,
+    const KS: usize,
+>(
+    ctx: &Ctx<N, K, L>,
+    slots: &[*mut [u64; L]; KS],
+) {
+    let mut mem = MaybeUninit::<Groups<N, K>>::uninit();
+    let g = zero_in_place(&mut mem);
+    let epk = ctx.epk.as_ptr() as *const u8;
+    for c in 0..K {
+        let mut start = [0u16; 17];
+        for j in 0..N {
+            start[CHAIN_POS[ctx.s[c][j] as usize & 15] as usize + 1] += 1;
+        }
+        for p in 0..16 {
+            start[p + 1] += start[p];
+        }
+        g.start[c].copy_from_slice(&start[..16]);
+        for j in 0..N {
+            let p = CHAIN_POS[ctx.s[c][j] as usize & 15] as usize;
+            g.cols[c][start[p] as usize] = unsafe { epk.add(cell_index(0, j) * 8 * L) };
+            start[p] += 1;
+        }
+    }
+    row_frame::<N, V, O, K, L, KS>(ctx, slots, g);
+}
+
 /// The pass over `P`: for every row, `PS[r][·]` by streamed groups, λ[r]
 /// folded into column 0, then the symmetric SPS fan into `slots`.
 #[inline(never)]
@@ -420,28 +430,25 @@ fn row_frame<
 >(
     ctx: &Ctx<N, K, L>,
     slots: &[*mut [u64; L]; KS],
+    g: &Groups<N, K>,
 ) {
-    let mut g = Groups::<N, K> {
-        offs: [[0; N]; K],
-        start: [[0; 16]; K],
-    };
-    g.fill(ctx.s, 8 * L);
-    // Group ranges as pointers into `g.offs` (which no longer moves).
-    let mut range = [[[core::ptr::null::<u16>(); 2]; 15]; K];
+    // Group ranges as pointers into `g.cols`.
+    let mut range = [[[core::ptr::null::<*const u8>(); 2]; 15]; K];
     for c in 0..K {
-        let base = g.offs[c].as_ptr();
+        let base = g.cols[c].as_ptr();
         for p in 0..15 {
-            let end = if p < 15 { g.start[c][p + 1] } else { N as u16 };
-            range[c][p] = unsafe { [base.add(g.start[c][p] as usize), base.add(end as usize)] };
+            range[c][p] = unsafe {
+                [
+                    base.add(g.start[c][p] as usize),
+                    base.add(g.start[c][p + 1] as usize),
+                ]
+            };
         }
     }
-    let epk = ctx.epk.as_ptr() as *const u8;
     let mut ps = [[0u64; L]; K];
     for r in 0..N {
-        // Cell (r, j) is at tri_index(n, r, j) = tri_index(n, r, r) + j − r.
-        let row = unsafe { epk.add((tri_index(N, r, r) - r) * 8 * L) };
         for c in 0..K {
-            ps_col::<L>(row, &range[c], &mut ps[c]);
+            ps_col::<L>(r, &range[c], &mut ps[c]);
             // Column r leaves its group (it is the group's smallest live j).
             let p = CHAIN_POS[ctx.s[c][r] as usize & 15] as usize;
             if p < 15 {
