@@ -166,7 +166,7 @@ pub fn aes128_encrypt_block(block: &mut [u8; 16], rk: &Aes128RoundKeys) {
 #[inline]
 pub fn aes128_encrypt_columns(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
     // On SBF, the hand-scheduled kernel in `asm/aes128.s` (same T-tables,
-    // ~1000 instructions per block vs ~1290 from LLVM).
+    // ~800 instructions per block vs ~1290 from LLVM).
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     {
         unsafe extern "C" {

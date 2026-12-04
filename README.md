@@ -1,25 +1,31 @@
-# solana-mayo
+# Solana MAYO-2
 
-Pure-Rust **MAYO-2 signature verification** (NIST Round 3, security level
-L1), optimised for Solana SBF programs.
+[![CI](https://github.com/blueshift-gg/solana-mayo/actions/workflows/ci.yml/badge.svg)](https://github.com/blueshift-gg/solana-mayo/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/solana-mayo.svg)](https://crates.io/crates/solana-mayo)
+[![docs.rs](https://docs.rs/solana-mayo/badge.svg)](https://docs.rs/solana-mayo)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/blueshift-gg/solana-mayo/blob/master/LICENSE)
 
-- `no_std`, allocation-free, bit-for-bit compatible with the official
-  [MAYO-C] Round 3 reference (`eb67d6a`): every NIST KAT vector and 128
-  reference-generated signatures verify, and the optimised engine agrees
-  with a spec-mirror verifier on the **whole evaluated vector** for valid,
-  random and tampered inputs.
-- **~470k CU per verify, one transaction**, reading the key straight out
-  of its account — **no heap, no scratch account**: the verify's ~21 KiB of
-  state lives on the SBF stack.
-- The 2 928-byte compact key goes on chain in **one TXv1 transaction**
-  (SIMD-0385, 4 096 B) and is expanded into its **key account** by
-  resumable, budget-filling instructions.
-- A **Lean 4 bridge** (`formal_verification/`, 99 theorems, core Lean only)
-  proves the algebra and bit tricks behind every optimisation, and the Rust
-  tests pin the Lean constants to the code.
+A `no_std`, allocation-free, SVM-optimized **MAYO-2 post-quantum signature
+verification** library (NIST Round 3, verify-only).
 
-MAYO-1 and MAYO-3 are on the `mayo-1-2-3` branch: they work, but their
-verifies need 2 and 3 transactions on Solana.
+## Features
+
+- **no_std, allocation-free, no heap**; only dependency is the shared
+  [`solana-shake256`](https://crates.io/crates/solana-shake256) primitive.
+  The verify's ~21 KiB of state lives on the SBF stack.
+- **~456k–483k CU per verify, one transaction**, measured via Mollusk SVM,
+  reading the expanded key **zero-copy** out of its account.
+- **One-transaction key registration**: the 2 928-byte compact key fits a
+  **TXv1** transaction (SIMD-0385, 4 096 B), and is expanded into its key
+  account by resumable, budget-filling instructions (5 in total).
+- **Zero-copy borrow APIs** (`from_ref`, `try_from_slice`): verify straight
+  from instruction / account data, no memcpy.
+- Bit-for-bit compatible with the official [MAYO-C] Round 3 reference:
+  every **NIST KAT** vector and 128 MAYO-C signatures verify on chain, and
+  the optimised engine matches a spec-mirror verifier on the whole
+  evaluated vector.
+- A **Lean 4 bridge** (99 theorems, core Lean only) proves the algebra and
+  bit tricks every optimisation rests on.
 
 [MAYO-C]: https://github.com/PQCMayo/MAYO-C
 
@@ -27,57 +33,16 @@ verifies need 2 and 3 transactions on Solana.
 |----|----|----|---|-----------:|----------:|------------:|
 | 86 | 64 | 13 | 5 |    2 928 B |     239 B |   119 712 B |
 
-## Benchmarks
-
-Measured with Mollusk 0.17 on the demo program (`cargo-build-sbf` 4.5,
-SBPF v3, platform-tools v1.57), every instruction under the mainnet
-**1.4M CU per-transaction cap**, over the first 10 NIST KAT vectors.
-
-| operation                                   | cost                              |
-|---------------------------------------------|-----------------------------------|
-| verify (`Verify`, one transaction, no heap)  | **461k–483k CU**                  |
-| key registration (`Register`, TXv1)          | 3 298 B transaction, 1.37M CU     |
-| key expansion (`Register` + 4 × `Expand`)    | 5 instructions, 6.77M CU total    |
-| verify transaction                           | 488 B                             |
-| key account                                  | 119 744 B, 0.834 SOL rent (refundable on close) |
-
-Where verify's compute goes (KAT 0):
-
-| phase                                                     |   CU |
-|-----------------------------------------------------------|-----:|
-| 2 × SHAKE256 (digest, `t ‖ λ-seed`)                        |  20k |
-| `PS` by streamed groups: 18.7k cell visits + chain overhead | ~247k |
-| λ: 172 AES-128 blocks (~845 CU each) + bit-slice           | ~145k |
-| 15 symmetric slots by streamed row groups                 |  ~25k |
-| AES key schedule, group sort, `compute_rhs`, glue          |  ~24k |
-
-A bit-sliced AES measured ~2× slower than a T-table kernel on SBF: its
-S-box circuit does not fit SBF's ten registers.
-
-## On-chain flow
-
-The demo program (`program/`, ~1 MB — mostly the 86 per-row walk
-kernels) shows the intended shape.
-Instruction data is `[tag][payload]`.
-
-1. **Register — one TXv1 transaction.** `SystemProgram::CreateAccount` for
-   the key account (owner = program) + `0 Register` with the compact key.
-   The program stores the AES seed, bit-slices `P3`, then **expands as much
-   of `P1 ‖ P2` as the transaction's compute allows** into the account.
-2. **Expand.** `1 Expand` (permissionless, no payload) continues from the
-   stored cursor until compute runs out, and marks the key ready on the
-   last step. Each step is one AES-CTR seek, so any split works.
-3. **Verify.** `2 Verify` with `signature ‖ message`. The prepared key is
-   borrowed from the account in place; nothing touches the heap, so it
-   coexists with any allocator (e.g. pinocchio's).
-
-A TXv1 transaction gets **0** loaded-accounts-data budget unless it asks:
-set `loaded_accounts_data_size_limit` to cover the key account plus the
-program (~1.1 MB), or it fails to load.
-
 ## Usage
 
-### Host
+Add this to your `Cargo.toml`:
+
+```toml
+[dependencies]
+solana-mayo = "0.1.0"
+```
+
+### Runtime pubkey (host)
 
 ```rust
 use solana_mayo::{Mayo2Pubkey, Mayo2Signature};
@@ -87,115 +52,205 @@ let signature = Mayo2Signature::try_from(&sig_bytes[..])?;
 let ok = signature.verify(message, &pubkey); // expands the key, then verifies
 ```
 
-### Prepared key (on chain)
+`verify` expands the key on every call (≈ 7 300 AES blocks into a 120 KB
+heap buffer), so it is host-only (compiled out on SBF). On chain, use a
+prepared key.
+
+### Prepared pubkey in an account (on chain)
+
+The prepared key (119 712 bytes) is too big for an instruction, so it lives
+in a **key account**, written once at registration and borrowed in place on
+every verify:
 
 ```rust
 use solana_mayo::{Mayo2PreparedPubkey, Mayo2Signature};
 
-// The prepared key lives in an account; borrow it zero-copy (8-aligned).
+// Borrow the prepared key straight out of account data — no copy, no heap.
+// `try_from_slice` checks length and 8-byte alignment.
 let prepared = Mayo2PreparedPubkey::try_from_slice(&key_account_data[32..])?;
-let ok = Mayo2Signature::try_from_slice(sig)?.verify_with_prepared(msg, prepared);
+let signature = Mayo2Signature::try_from_slice(sig_bytes)?;
+let ok = signature.verify_with_prepared(message, prepared);
 ```
 
 ### Expanding a key in steps
 
+Expansion (~6.8M CU) exceeds one transaction, so it is split into
+independent steps (AES-CTR seeks) and can resume from any cursor:
+
 ```rust
 use solana_mayo::{Mayo2Pubkey, MAYO2_EXPAND_STEPS};
 
-pk.prepare_p3_into(out)?;                                    // cheap
+pk.prepare_p3_into(out)?;                       // cheap: bit-slice P3
 let done = Mayo2Pubkey::expand_steps_while(pk.pk_seed(), out, cursor, || budget_left())?;
-cursor += done;                                              // until MAYO2_EXPAND_STEPS
+cursor += done;                                 // until MAYO2_EXPAND_STEPS
 ```
 
-`prepare_into` does everything at once (host, or off-chain upload).
+`prepare_into` does everything at once (host, or an off-chain upload).
+
+### On-chain flow
+
+The demo program (`program/`) shows the intended shape. Instruction data is
+`[tag][payload]`:
+
+1. **Register — one TXv1 transaction.** `SystemProgram::CreateAccount` for
+   the key account (owner = program) + `0 Register` with the compact key.
+   The program stores the AES seed, bit-slices `P3`, then expands as much
+   of `P1 ‖ P2` as the transaction's compute allows.
+2. **Expand.** `1 Expand` (permissionless, no payload) continues from the
+   stored cursor until compute runs out, and marks the key ready on the
+   last step.
+3. **Verify.** `2 Verify` with `signature ‖ message`, refused until the key
+   is ready. Nothing touches the heap, so it coexists with any allocator.
+
+## Compatibility
+
+| Variant                                   | Supported |
+| ----------------------------------------- | --------- |
+| MAYO-2, NIST Round 3 (MAYO-C `eb67d6a`)   | ✅        |
+| MAYO-1 / MAYO-3                           | ❌ (work, but need 2–3 transactions per verify; kept on the `mayo-1-2-3` branch) |
+| MAYO Round 1 / 2                          | ❌ (parameters and verification equation changed) |
+| Sign / keygen                             | ❌ (verify only — generate keys and sign with [MAYO-C]) |
+
+### Prepared pubkey: a blockchain-specific optimisation
+
+A standard MAYO verifier expands the compact key (an AES-128-CTR stream
+for `P1 ‖ P2`) on every verify. On chain that is ~6.8M CU, far over the
+1.4M transaction cap — so the expansion is done **once**, into the key
+account, and every verify reads the result. The prepared form also:
+
+1. **Bit-slices** every 64-coefficient m-vec into four 64-bit planes, so
+   scaling by `x` / `x⁻¹` is a register rename and one XOR.
+2. Stores the whole upper triangle of `P = [P1 P2; 0 P3]` **column-major**,
+   so a row is a constant offset from each column's pointer.
+
+The prepared format is **specific to this crate** (and to its version — see
+[footguns](#common-footguns)); the 2 928-byte compact key is the
+interoperability boundary.
+
+## Benchmarks
+
+Measured via Mollusk SVM on the demo program (`cargo-build-sbf` 4.5,
+platform-tools v1.57, SBPF v0 and v3 identical):
+
+| Path                                            | Cost                                   |
+| ----------------------------------------------- | -------------------------------------- |
+| `verify_with_prepared` (one transaction)        | **~456k–483k CU** (270 on-chain verifies) |
+| Register (`Register`, TXv1)                     | 3 298 B transaction, ~1.38M CU         |
+| Key expansion (`Register` + 4 × `Expand`)       | 5 instructions, 6.77M CU total         |
+| Verify transaction                              | 488 B + message                        |
+| Key account                                     | 119 744 B, ~0.834 SOL rent (refundable on close) |
+| Program                                         | ~1 MB                                  |
+
+Verify cost depends on the message length only through `SHAKE256(message)`
+(~10k CU per 136-byte block); everything else is fixed.
+`set_compute_unit_limit(500_000)` covers messages up to 407 bytes.
+
+Where verify's compute goes (KAT 0):
+
+| Phase                                                        |    CU |
+| ------------------------------------------------------------ | ----: |
+| 2 × SHAKE256 (digest, `t ‖ λ-seed`)                           |   20k |
+| `PS` by streamed groups: 18.7k cell visits + chain overhead  | ~247k |
+| λ: 172 AES-128 blocks (~845 CU each) + bit-slice             | ~145k |
+| 15 symmetric slots by streamed row groups                    |  ~25k |
+| AES key schedule, group sort, `compute_rhs`, glue            |  ~24k |
+
+### Optimisation journey
+
+`verify_with_prepared` started as a faithful Round 3 port. Milestones:
+
+| Stage                                                                   | Verify       | Expansion   |
+| ----------------------------------------------------------------------- | ------------ | ----------- |
+| Round 3 port, bit-sliced GF(16), heap workspace                         | 658k–678k    | 7 ixs       |
+| No heap: state across nested stack frames, zero-copy key                | 674k–695k    | 7 ixs       |
+| Hand-scheduled sBPF AES and `multiply_bins`                             | 639k–660k    | 7 ixs       |
+| **Streamed groups** (no bins): key columns sorted by chain position     | 530k–553k    | 6 ixs       |
+| AES state as pre-scaled 16-bit lanes (lookup = 4 instructions)          | 514k–537k    | 5 ixs       |
+| SPS fan as an sBPF kernel                                               | 500k–523k    | 5 ixs       |
+| Column-major key, **one kernel per row** (row offset as an immediate)   | 483k–505k    | 5 ixs       |
+| **Streamed symmetric slots** (no bins, no `multiply_bins` in verify)    | 475k–498k    | 5 ixs       |
+| Tighter sort, fused 5-column row kernels, chains joined in registers    | **461k–483k** | **5 ixs**  |
+
+Findings, all **measured** on SBF:
+
+- **LLVM's BPF backend is the wall in accumulator loops.** XOR's
+  two-address form ties the result to the loaded register, so LLVM emits a
+  `mov` per limb per cell. The streamed-group walk written in Rust was
+  **+136k**; the same loop as a generated sBPF kernel with renamed
+  registers was **−70k**.
+- **Program size buys CU.** Specialising kernels per row / per slot turns
+  offsets into load immediates. Byte-*pair* AES tables (one `ldxw` per two
+  state bytes) measured −34k verify and one fewer expansion instruction, but
+  cost 3 MiB of program, so they are **not** used.
+- **Bit-sliced AES loses ~2×** to T-tables on SBF: the S-box circuit's live
+  set does not fit ten registers.
+- **The two `multiply_bins` chains join in registers**: starting the `x`
+  chain from `x⁻⁷·A` ends at `A + x·B` with nothing parked in memory.
 
 ## How it is fast
 
 A verify evaluates `P*(s) + L(s)`: for each of the 3 741 cells of the
-upper-triangular `86 × 86` public matrix `P` (64 field elements each) and
-each of the 5 signature vectors, a GF(16) scalar × vector product, then a
-`5 × 5` contraction and a polynomial reduction.
+upper-triangular `86 × 86` public matrix `P` (64 GF(16) elements each) and
+each of the 5 signature vectors, a scalar × vector product, then a `5 × 5`
+contraction and a polynomial reduction.
 
-- **Bit-sliced GF(16).** The prepared key stores every m-vec as four 64-bit
-  bit-planes. Multiplying by `x` / `x⁻¹` — the only scalings
-  `multiply_bins` needs — becomes a register rename and one XOR instead of
-  a ~40-op packed-nibble dance. The packed → bit-sliced transpose is four
-  delta swaps per limb plus a 4×4 lane transpose.
-- **Column-major key.** The prepared key is the whole upper triangle of
-  `P`, column-major: cell `(r, j)` sits `32·r` bytes past column `j`'s
-  start, so the walk keeps one pointer per column and reaches any row with
-  a constant offset.
+- **Bit-sliced GF(16).** Multiplying by `x` / `x⁻¹` — the only scalings
+  the `multiply_bins` schedule needs — is a register rename and one XOR.
+  The packed → bit-sliced transpose is four delta swaps per limb plus a
+  4×4 lane transpose.
 - **Streamed groups instead of bins.** `PS[r][c] = Σ_v v·(Σ cells with
   s_c[j] = v)`. Per column, the key's columns are counting-sorted into the
   order the `multiply_bins` chains consume bin values, with a cursor per
-  group that drops columns `< r` as the walk advances; each group's live
-  cells stream straight into one register accumulator
-  (`acc ← x⁻¹·acc + group`, then the `x` chain). No bins, no per-row
-  `multiply_bins`, 11 instructions per cell visit.
-- **Symmetric slots, streamed the same way.** `compute_rhs` only ever
-  reads `SPS[a][c] + SPS[c][a]`, so the `k²` contraction collapses to 15
-  slots, each one bin set (`PS[r][c]` at `s_a[r]`, `PS[r][a]` at
-  `s_c[r]`). Grouping `PS`'s rows by `s_a[r]` is the permutation the walk
-  already sorted the key's columns by, so the same counting sort fills both
-  lists and every slot streams its row groups into one accumulator — no
-  bins, no `multiply_bins` anywhere in verify. λ[r] (two AES blocks) is
-  derived for its row; `SPS` and λ are never stored.
+  group that drops columns `< r` as the walk advances; each group streams
+  straight into one register accumulator. 11 instructions per cell visit.
+- **Symmetric slots, streamed the same way.** `compute_rhs` only reads
+  `SPS[a][c] + SPS[c][a]`, so the contraction collapses to 15 slots, each
+  one bin set. Grouping `PS`'s rows by `s_a[r]` is the permutation the walk
+  already sorted the key's columns by, so one counting sort fills both.
 - **Stack, not heap.** `PS` (13.8 KiB, six frames of 16 rows) and the
   column and row lists (3.4 KiB each) are spread over nested
-  `#[inline(never)]` frames, each under SBF's 4 KiB frame cap (checked by
-  `cargo build-sbf`).
-- **Budget-driven expansion.** Key expansion is split into AES runs with a
-  caller budget check, so every instruction fills its 1.4M CU.
+  `#[inline(never)]` frames, each under SBF's 4 KiB frame cap (enforced in
+  CI for SBPF v0 and v3).
 - **Hand-scheduled sBPF kernels** (`asm/`, generated by `asm/gen_*.py`,
-  assembled by `build.rs` with the platform-tools `clang` on the Solana
-  target only; host builds use the Rust versions they are generated from):
-  - `ps_col` — the streamed-group accumulator, one loop per group with the
-    accumulator registers renamed per group (LLVM rotated them with a `mov`
-    per limb per cell), generated **once per row** (86 kernels, dispatched
-    through a table): each does all 5 columns with the row offset `32·r`
-    as a load immediate, steps the cursors column `r` leaves (offsets
-    precomputed by the sort), and joins the `x⁻¹` and `x` chains in
-    registers (the `x` chain starts from `x⁻⁷·A`, so nothing is parked in
-    memory);
-  - `aes128` — T-table AES with the state kept as *pre-scaled 16-bit
-    lanes* (each byte × 8): ×8 is linear over XOR, so 8-byte table entries
-    keep the state in that form and a lookup is `ldxh, add, ldxdw, xor`;
-    ~800 instructions per block (LLVM: ~1 290). Byte-*pair* tables
-    (65 536 entries, one `ldxw` per two bytes) measured ~600 instructions
-    per block (−34k verify, 4 expansion instructions) but cost 3 MiB of
-    program, so they are not used;
-  - `sps_slot` — one kernel per symmetric slot `{a, c}`, streaming `PS`
-    row groups with the column offsets `32a` / `32c` as load immediates.
+  assembled by `build.rs` with the platform-tools `clang` for the Solana
+  target only; host builds use the Rust forms they are generated from):
+  - `ps_col` — 86 per-row kernels (dispatched through a table), each doing
+    all 5 columns with the row offset `32·r` as a load immediate;
+  - `aes128` — T-table AES with the state as *pre-scaled 16-bit lanes*
+    (byte × 8, linear over XOR): a lookup is `ldxh, add, ldxdw, xor`,
+    ~800 instructions per block (LLVM: ~1 290);
+  - `sps_slot` — one kernel per symmetric slot `{a, c}`, column offsets as
+    load immediates.
+- **Budget-driven expansion.** Expansion runs AES in short bursts with a
+  compute-budget check, so every instruction fills its 1.4M CU.
 
 ## Formal verification (Lean bridge)
 
 `formal_verification/` (Lean 4.15, core only — no Mathlib) follows the same
-split as the [`solana-falcon512`] crate: **Lean proves the math each
-optimisation rests on; the loops are checked by differential tests against
-a spec-mirror reference.**
+split as [`solana-falcon512`]: **Lean proves the math each optimisation
+rests on; the loops are checked by differential tests against a
+spec-mirror reference.**
 
 - `GF16.lean` — the Rust multiply is GF(16) (field laws by `decide`).
 - `BitSlice.lean` — the plane formulas for `·x`, `·x⁻¹`; the delta-swap
   transpose behind packed → bit-sliced.
 - `MultiplyBins.lean` — the 14-step schedule computes `Σ_v v·bins[v]` for
-  all `16¹⁶` inputs, and so does the streamed chain accumulator `ps_col`
-  uses (`chainAcc_eq_schedule`).
+  all `16¹⁶` inputs, and so does the streamed chain accumulator
+  (`chainAcc_eq_schedule`).
 - `Sps.lean` — binning and its order independence (`fill_perm`), the
-  symmetric-slot merge (`symBins_offdiag`, `symBins_diag`), and λ folding
-  (`lam_fold_slot`).
+  symmetric-slot merge (`symBins_offdiag`, `symBins_diag`), λ folding
+  (`lam_fold_slot`) and the streamed walk (`psCol_correct`).
 - `Reduction.lean` — `mul_z_mod_f` multiplies by `z` mod `f(z)`.
 - `Params.lean` — the parameter set, the whip table is a bijection onto
   unordered pairs, sizes, and the transaction budget (the compact key fits
   a TXv1 transaction but not a legacy one).
 
-The bridge back to Rust:
-
-- `host-tests/tests/lean_bridge.rs` parses the Lean parameter and chain
-  definitions and asserts they equal the Rust constants.
-- `host-tests/src/reference.rs` is a naive transcription of the spec
-  (independent AES and SHAKE crates); `host-tests/tests/differential.rs`
-  requires the optimised engine to produce the same `y = P*(s) + L(s)` and
-  `t` on KATs, MAYO-C signatures, random signatures and random keys.
+The bridge back to Rust: `host-tests/tests/lean_bridge.rs` parses the Lean
+parameter and chain definitions and asserts they equal the Rust constants;
+`host-tests/tests/differential.rs` requires the optimised engine to match
+`host-tests/src/reference.rs` (a naive spec transcription on independent
+AES and SHAKE crates) on KATs, MAYO-C signatures, and random signatures
+and keys.
 
 ```sh
 cd formal_verification && lake build   # ~30 s, no sorry / native_decide
@@ -204,53 +259,101 @@ cd formal_verification && lake build   # ~30 s, no sorry / native_decide
 `bv_decide` proofs also trust `Lean.ofReduceBool` (the SAT certificate is
 checked by compiled code); see the header of `Mayo.lean`.
 
-The sBPF kernels in `asm/` (`aes128`, `ps_col`, `sps_slot`) are
-outside the Lean bridge: it covers the schedule, the
-streamed chain accumulator (`psCol_correct`) and the transpose
-(`toBitsliced_getLsbD`) in the Rust forms the kernels are generated from,
-not the assembly. They are checked on chain instead: registration must reproduce
-the host-expanded key byte for byte (7 300 AES blocks), and every NIST KAT
-and all 128 MAYO-C soak signatures must verify — with a single flipped
-signature bit rejected each time (`program/tests/tests.rs`).
+The sBPF kernels are outside the Lean bridge, which covers the Rust forms
+they are generated from. They are checked on chain instead: registration
+must reproduce the host-expanded key byte for byte (7 300 AES blocks), and
+every NIST KAT and all 128 MAYO-C signatures must verify — with a single
+flipped signature bit rejected each time.
 
 [`solana-falcon512`]: https://github.com/blueshift-gg/solana-falcon512
+
+## Project layout
+
+- `src/` — verify library (`no_std`, rlib): `params` (the parameter set),
+  `gf16` (bit-sliced field ops), `aes` (AES-128-CTR), `expand` (key
+  expansion), `verify` (the engine), `codec` (nibbles, SHAKE wrappers).
+- `asm/` — the sBPF kernels and the Python generators they come from;
+  `build.rs` assembles them for the Solana target.
+- `host-tests/` — integration tests (KAT, soak, differential, prepared
+  round-trip, Lean pins) in a separate crate so the main crate stays lean;
+  `host-tests/gen/` regenerates the soak corpus from MAYO-C.
+- `program/` — demo Solana program (register / expand / verify), with
+  Mollusk SBF tests measuring each path and the TXv1 transaction sizes.
+- `formal_verification/` — the Lean 4 bridge.
 
 ## Testing
 
 ```sh
-cargo test --release -p solana-mayo --lib        # GF(16) / layout unit tests
-cargo test --release -p host-tests               # KAT, soak, differential, prepared, Lean pins
+cargo test --release -p solana-mayo --lib   # GF(16) / layout unit tests
+cargo test --release -p host-tests          # KAT, soak, differential, prepared, Lean pins
 cargo build-sbf --manifest-path program/Cargo.toml
-cargo test --release -p program --test tests -- --nocapture   # Mollusk, prints the CU numbers
-cargo clippy --workspace --all-targets -- -D warnings
+cargo test --release -p program --test tests -- --nocapture   # Mollusk, prints CU
 ```
 
 `--features cu-trace` on the program logs remaining compute at every verify
-phase boundary (the breakdown above). The soak corpus is regenerated from
-MAYO-C with `host-tests/gen/` (see its README).
+phase boundary (the breakdown above).
 
-## Compatibility
+### Regenerating fixtures and kernels
 
-- **NIST Round 3** MAYO-2 (MAYO-C `eb67d6a`: whipping schedule,
-  hash-derived linear term λ). Round 2 keys and signatures are **not**
-  compatible — the parameters and verification equation changed.
-- Verify only. Generate keys and sign with [MAYO-C] or any conforming
-  implementation.
-- The **prepared key** format (bit-sliced planes) is specific to this
-  crate; the compact key is the interoperability boundary.
+- The soak corpus (`host-tests/tests/fixtures/mayo2_soak.bin`) is generated
+  from MAYO-C with `host-tests/gen/` (see its README).
+- After editing a generator, regenerate its kernel, e.g.
+  `python3 asm/gen_pscol.py > asm/ps_col.s`; CI checks every `.s` matches
+  its generator.
 
-## Security notes
+## Security
 
-- **Not audited.** Use at your own risk for protecting anything of value.
-- Verification operates on **public data only** (signature, key, message)
-  and is deliberately **not** constant-time — table-driven AES and
-  data-dependent bin addresses leak nothing secret here.
-- A compact key that parses is not proof that anyone holds its secret key;
-  bind keys to identities with a signature challenge if that matters.
-- MAYO signatures are randomised (salted): never deduplicate by signature.
-- No built-in domain separation: put a protocol tag in the message if one
-  key signs for several purposes.
+Verification operates exclusively on public data (signature, pubkey,
+message), so the implementation is deliberately **not** constant-time —
+table-driven AES and data-dependent group addresses leak nothing secret.
+
+For the underlying cryptography see [MAYO](https://pqmayo.org) and the
+[MAYO-C] reference.
+
+### Common footguns
+
+1. **Never verify against a partially expanded key.** Unexpanded cells
+   read as zero, and a key that is mostly zero is far easier to forge
+   against. `verify_with_prepared` cannot tell; your program must track
+   expansion state (as the demo's `KEY_READY` state byte does) and refuse to verify
+   before the last step.
+2. **Wire-format validity ≠ a valid pubkey.** Any 2 928-byte buffer parses
+   as a compact key. Bind keys to identities with a registration challenge
+   if that matters.
+3. **Signatures are randomised (salted) and non-unique.** Never
+   deduplicate by signature value.
+4. **No built-in domain separation.** `SHAKE256(message)` has no protocol
+   prefix; add your own if a keypair is reused across protocols.
+5. **Transaction size.** The compact key (2 928 B) exceeds the 1 232-byte
+   legacy limit: register with a **TXv1** transaction. TXv1 gets **0**
+   loaded-accounts-data budget unless it asks — set
+   `loaded_accounts_data_size_limit` to cover the key account plus the
+   program (~1.1 MB), or the transaction fails to load.
+6. **The prepared format is version-specific.** It is an internal layout
+   (bit-slicing, cell order) and has changed between versions. Keep the
+   compact key (or its seed and `P3`) so a key can be re-expanded after an
+   upgrade.
+7. **Prepared-pubkey alignment.** `from_ref` / `try_from_slice` require
+   **8-byte alignment**. Account data is 8-aligned; keep the prepared key
+   at an 8-aligned offset (the demo uses a 32-byte header).
+8. **Rent.** A key account holds ~0.834 SOL of rent (refundable on close).
+9. **Security level.** NIST PQC level 1. MAYO is a newer design than
+   Falcon or HAWK; rotate keys periodically.
+
+## Status
+
+**Not audited.** Cross-checked against the official NIST KAT vectors and
+128 MAYO-C (`eb67d6a`) signatures, on the host and on chain; every
+single-bit signature tampering is rejected, and the optimised engine
+matches a spec-mirror verifier on the whole evaluated vector.
+
+## Disclaimer
+
+Provided strictly "AS IS", without warranty of any kind — including
+correctness, security, or fitness for a particular purpose. The authors
+accept no liability for any loss or damage. Audit it and test it against
+your own threat model before deploying.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](https://github.com/blueshift-gg/solana-mayo/blob/master/LICENSE).

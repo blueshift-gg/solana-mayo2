@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  fmt:
+    name: cargo +nightly fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt
+      - run: cargo +nightly fmt --all -- --check
+
+  clippy:
+    name: cargo +nightly clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +nightly clippy --workspace --all-targets -- -D warnings
+
+  test:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # KAT, soak, differential, prepared round-trip and Lean pins live in
+      # `host-tests/`; the program's Mollusk suite runs in the `sbpf` job
+      # (it needs the built `.so`).
+      - run: cargo test --locked --release --lib -p solana-mayo
+      - run: cargo test --locked --release -p host-tests
+      - run: cargo test --locked --doc -p solana-mayo
+
+  asm:
+    name: sBPF kernels match their generators
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 asm/gen_aes.py   | diff -q - asm/aes128.s
+          python3 asm/gen_pscol.py | diff -q - asm/ps_col.s
+          python3 asm/gen_slots.py | diff -q - asm/sps_slot.s
+
+  sbpf:
+    name: build-sbf + Mollusk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install --locked cargo-build-sbf --version 4.5.0
+      # Verify keeps ~21 KiB of state on the stack across nested frames that
+      # must each stay under 4 KiB. A frame over the cap is only a build
+      # warning (and Mollusk runs without the stack gaps that turn it into
+      # an access violation on a validator), so fail on the warning.
+      - name: build-sbf (v0, no frame overflow)
+        run: |
+          set -o pipefail
+          cargo build-sbf --arch v0 --manifest-path program/Cargo.toml 2>&1 | tee build-v0.log
+          ! grep -q 'overflows the maximum allowed frame space' build-v0.log
+      - name: build-sbf (v3, no frame overflow)
+        run: |
+          set -o pipefail
+          cargo build-sbf --arch v3 --manifest-path program/Cargo.toml 2>&1 | tee build-v3.log
+          ! grep -q 'overflows the maximum allowed frame space' build-v3.log
+      - run: cargo test --locked --release -p program --test tests -- --nocapture
+
+  lean:
+    name: Lean bridge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal_verification

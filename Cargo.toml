@@ -9,6 +9,9 @@ license = "MIT"
 keywords = ["mayo", "post-quantum", "signature", "solana", "no-std"]
 categories = ["cryptography", "no-std"]
 readme = "README.md"
+# The sBPF kernels (`asm/*.s`) must ship: `build.rs` assembles them when a
+# dependent builds for Solana. The Lean bridge and CI stay in the repo.
+exclude = ["/formal_verification", "/.github"]
 
 [lib]
 
