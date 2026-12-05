@@ -39,7 +39,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-solana-mayo2 = "0.1.0"
+solana-mayo2 = "0.0.1"
 ```
 
 ### Runtime pubkey (host)
@@ -382,4 +382,7 @@ your own threat model before deploying.
 
 ## License
 
-[MIT](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE).
+[MIT](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE). Derived
+from the MAYO-C reference implementation, Apache-2.0: see
+[NOTICE](https://github.com/blueshift-gg/solana-mayo2/blob/master/NOTICE) and
+[LICENSE-APACHE](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE-APACHE).

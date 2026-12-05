@@ -1,0 +1,16 @@
+solana-mayo2
+Copyright (c) 2026 Blueshift Labs Limited
+
+solana-mayo2 is licensed under the MIT License (see LICENSE). It
+verifies MAYO-2 signatures on Solana. It is derived from MAYO-C, the
+MAYO reference implementation (https://github.com/PQCMayo/MAYO-C, commit
+eb67d6a), which is licensed under the Apache License, Version 2.0 (see
+LICENSE-APACHE) and carries this notice:
+
+    Copyright 2023-2025 the MAYO team. All rights reserved.
+
+The MAYO-C code was not copied but rewritten: the verifier is a Rust and
+sBPF assembly reimplementation of MAYO-C's verify for Solana's SBF
+target, with its own bit-sliced key layout. The test vectors in
+host-tests/tests/fixtures/mayo2_kat.rsp (PQCsignKAT_24_MAYO_2.rsp) and
+host-tests/tests/fixtures/mayo2_soak.bin were produced by MAYO-C.

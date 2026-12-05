@@ -195,7 +195,7 @@ checksum = "8506988b0997022c4f2801985d9c4dccfb18c16e6a38f30390a47d54efeca805"
 
 [[package]]
 name = "solana-mayo2"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "solana-define-syscall",
  "solana-program-error",

@@ -2313,7 +2313,7 @@ dependencies = [
 
 [[package]]
 name = "solana-mayo2"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "solana-define-syscall 5.4.0",
  "solana-program-error",
