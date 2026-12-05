@@ -85,6 +85,20 @@ let done = Mayo2Pubkey::expand_steps_while(pk.pk_seed(), out, cursor, || budget_
 cursor += done;                                 // until MAYO2_EXPAND_STEPS
 ```
 
+For an account that grows by what an instruction can allocate (10 KiB),
+`prepare_prefix_into` fills exactly the bytes each step added, so the key is
+complete when the account reaches full length and never before:
+
+```rust
+// `prefix` is the prepared key's first `prefix.len()` bytes; `from` is the
+// length the previous step left (0 the first time).
+pk.prepare_prefix_into(prefix, from)?;
+```
+
+[Vector](https://github.com/blueshift-gg/vector) registers MAYO-2 keys this
+way: twelve `initialize` calls in six transactions, the account refused
+until it is full length.
+
 `prepare_into` does everything at once (host, or an off-chain upload).
 
 ### On-chain flow

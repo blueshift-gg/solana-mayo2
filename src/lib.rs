@@ -189,6 +189,42 @@ macro_rules! mayo_variant {
         }
 
         impl $Pubkey {
+            /// Fill the bytes `from..prefix.len()` of the prepared key, where
+            /// `prefix` is its first `prefix.len()` bytes: for a key account
+            /// that grows in steps (an instruction can allocate 10 KiB), each
+            /// step fills what it added. Whole 32-byte cells only; a cell
+            /// that does not fit yet is filled by the call that completes it,
+            /// so pass the previous `prefix.len()` as `from`.
+            ///
+            /// The prefix is complete when `prefix.len()` reaches
+            #[doc = concat!("[`", stringify!($PREP_LEN), "`]; never verify against a shorter one.")]
+            ///
+            /// `Err(InvalidArgument)` if `prefix` is unaligned or longer than
+            /// the prepared key.
+            pub fn prepare_prefix_into(
+                &self,
+                prefix: &mut [u8],
+                from: usize,
+            ) -> Result<(), ProgramError> {
+                use params::$p::*;
+                const CELL: usize = 8 * L;
+                if prefix.len() > $PREP_LEN {
+                    return Err(ProgramError::InvalidArgument);
+                }
+                let whole = prefix.len() / CELL * CELL;
+                let cells = cells_mut::<{ L }>(&mut prefix[..whole])?;
+                let rk = aes::aes128_key_schedule(self.pk_seed());
+                expand::expand_cells::<{ L }>(
+                    &rk,
+                    &self.0[PK_SEED_BYTES..],
+                    from / CELL,
+                    N,
+                    V,
+                    cells,
+                );
+                Ok(())
+            }
+
             /// Expand `P1 ‖ P2` steps from step `first` while `keep_going()`
             /// returns `true` (asked before every run of about
             /// [`EXPAND_RUN_BLOCKS`](crate::EXPAND_RUN_BLOCKS) AES blocks), up

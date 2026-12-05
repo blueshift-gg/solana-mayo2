@@ -41,6 +41,37 @@ macro_rules! prepared_suite {
             }
 
             #[test]
+            fn growing_prefix_matches_one_shot() {
+                let v = &$kats()[0];
+                let pk = $Pk::try_from(&v.pk[..]).unwrap();
+                let mut whole = zeroed();
+                pk.prepare_into(&mut whole.0).unwrap();
+                // Growth steps that split cells and columns anywhere,
+                // including a vector account's 10 KiB steps after its
+                // header and compact key.
+                for (start, step) in [(0, 1), (0, 31), (7232, 10240), (5, 4097), (0, $LEN)] {
+                    let mut parts = zeroed();
+                    let (mut at, mut len) = (0, if start > 0 { start } else { step });
+                    loop {
+                        len = len.min($LEN);
+                        pk.prepare_prefix_into(&mut parts.0[..len], at).unwrap();
+                        if len == $LEN {
+                            break;
+                        }
+                        at = len;
+                        len += step;
+                    }
+                    assert!(
+                        whole.0 == parts.0,
+                        "start {start} step {step}: growing prefix differs"
+                    );
+                }
+                let mut big = zeroed();
+                let bytes = unsafe { core::slice::from_raw_parts_mut(big.0.as_mut_ptr(), $LEN) };
+                assert!(pk.prepare_prefix_into(&mut bytes[1..33], 0).is_err());
+            }
+
+            #[test]
             fn expand_rejects_out_of_range() {
                 let v = &$kats()[0];
                 let pk = $Pk::try_from(&v.pk[..]).unwrap();

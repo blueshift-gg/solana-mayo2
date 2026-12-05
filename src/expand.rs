@@ -47,6 +47,71 @@ pub fn expand_p3<const L: usize>(p3_packed: &[u8], n: usize, v: usize, cells: &m
     }
 }
 
+/// Fill cells `first .. cells.len()` of the prepared key, where `cells` is
+/// the start of it: the whole matrix `P`, column-major, so a prefix is a
+/// run of whole columns and part of the next. `P1` and `P2` cells come from
+/// their keystream (one AES-CTR seek per row segment), `P3` cells from
+/// `p3_packed`.
+pub fn expand_cells<const L: usize>(
+    rk: &Aes128RoundKeys,
+    p3_packed: &[u8],
+    first: usize,
+    n: usize,
+    v: usize,
+    cells: &mut [[u64; L]],
+) {
+    let end = cells.len();
+    if first >= end {
+        return;
+    }
+    let (o, p1) = (n - v, v * (v + 1) / 2);
+    // Column of a cell: the `j` with `cell_index(0, j) ≤ c < cell_index(0, j + 1)`.
+    let column = |c: usize| {
+        let mut j = 0;
+        while cell_index(0, j + 1) <= c {
+            j += 1;
+        }
+        j
+    };
+    let (jf, je) = (column(first), column(end - 1));
+    for r in 0..=je {
+        // Columns `lo..hi` of row r: cell (r, j) exists for j ≥ r, and its
+        // index grows with j, so the cells in `first..end` are a run.
+        let mut lo = r.max(jf);
+        if lo == jf && cell_index(r, jf) < first {
+            lo += 1;
+        }
+        let hi = if cell_index(r, je) < end { je + 1 } else { je };
+        if lo >= hi {
+            continue;
+        }
+        if r < v {
+            // P1 (row-major upper triangle) then P2 (row-major v × o): each a
+            // contiguous run of keystream.
+            let row_p1 = r * v - r * r.saturating_sub(1) / 2;
+            if lo < v {
+                let top = hi.min(v);
+                expand_p12::<L>(rk, row_p1 + lo - r, top - lo, n, v, cells);
+            }
+            if hi > v {
+                let from = lo.max(v);
+                expand_p12::<L>(rk, p1 + r * o + from - v, hi - from, n, v, cells);
+            }
+        } else {
+            let a = r - v;
+            for j in lo..hi {
+                let k = a * o - a * a.saturating_sub(1) / 2 + (j - r);
+                let mut packed = [0u64; L];
+                for (l, limb) in packed.iter_mut().enumerate() {
+                    let at = 8 * (L * k + l);
+                    *limb = u64::from_le_bytes(p3_packed[at..at + 8].try_into().unwrap());
+                }
+                cells[cell_index(r, j)] = to_bitsliced(&packed);
+            }
+        }
+    }
+}
+
 /// Expand keystream m-vecs `first .. first + count` of `P1 ‖ P2` into
 /// their cells. Keystream m-vec `i` is `P1` cell `i` (row-major upper
 /// triangle `v × v`) for `i < v(v+1)/2`, else `P2` cell `i − v(v+1)/2`
