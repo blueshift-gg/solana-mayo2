@@ -1,9 +1,9 @@
 # Solana MAYO-2
 
-[![CI](https://github.com/blueshift-gg/solana-mayo2/actions/workflows/ci.yml/badge.svg)](https://github.com/blueshift-gg/solana-mayo2/actions/workflows/ci.yml)
+[![CI](https://github.com/blueshift-gg/solana-mayo/actions/workflows/ci.yml/badge.svg)](https://github.com/blueshift-gg/solana-mayo/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/solana-mayo.svg)](https://crates.io/crates/solana-mayo)
 [![docs.rs](https://docs.rs/solana-mayo/badge.svg)](https://docs.rs/solana-mayo)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/blueshift-gg/solana-mayo/blob/master/LICENSE)
 
 A `no_std`, allocation-free, SVM-optimized **MAYO-2 post-quantum signature
 verification** library (NIST Round 3, verify-only).
@@ -356,4 +356,4 @@ your own threat model before deploying.
 
 ## License
 
-[MIT](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE).
+[MIT](https://github.com/blueshift-gg/solana-mayo/blob/master/LICENSE).
