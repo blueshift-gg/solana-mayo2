@@ -15,7 +15,7 @@ use mollusk_svm::Mollusk;
 use solana_account::Account;
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
-use solana_mayo::{
+use solana_mayo2::{
     MAYO2_PREPARED_PUBKEY_LEN, MAYO2_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey,
     Mayo2Pubkey, Mayo2Signature,
 };

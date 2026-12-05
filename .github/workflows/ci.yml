@@ -41,9 +41,9 @@ jobs:
       # KAT, soak, differential, prepared round-trip and Lean pins live in
       # `host-tests/`; the program's Mollusk suite runs in the `sbpf` job
       # (it needs the built `.so`).
-      - run: cargo test --locked --release --lib -p solana-mayo
+      - run: cargo test --locked --release --lib -p solana-mayo2
       - run: cargo test --locked --release -p host-tests
-      - run: cargo test --locked --doc -p solana-mayo
+      - run: cargo test --locked --doc -p solana-mayo2
 
   asm:
     name: sBPF kernels match their generators

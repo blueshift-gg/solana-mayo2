@@ -1,5 +1,5 @@
 [package]
-name = "solana-mayo-fuzz"
+name = "solana-mayo2-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -22,7 +22,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-solana-mayo = { path = ".." }
+solana-mayo2 = { path = ".." }
 host-tests = { path = "../host-tests" }
 
 # Own workspace, so the fuzz build never joins the main one.

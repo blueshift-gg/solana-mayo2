@@ -11,7 +11,7 @@ git clone https://github.com/PQCMayo/MAYO-C && cd MAYO-C
 cmake -S . -B build -DMAYO_BUILD_TYPE=ref -DENABLE_AESNI=OFF && cmake --build build -j
 clang -O2 -DENABLE_PARAMS_DYNAMIC -DMAYO_BUILD_TYPE_REF -DTARGET_ARM64 -DTARGET_OS_MAC \
   -Iinclude -Isrc -Isrc/generic -Isrc/common \
-  /path/to/solana-mayo/host-tests/gen/gen_soak.c \
+  /path/to/solana-mayo2/host-tests/gen/gen_soak.c \
   build/src/libmayo.a build/src/libmayo_common_sys.a -o gen_soak
-./gen_soak /path/to/solana-mayo/host-tests/tests/fixtures/mayo2_soak.bin
+./gen_soak /path/to/solana-mayo2/host-tests/tests/fixtures/mayo2_soak.bin
 ```

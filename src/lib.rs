@@ -18,7 +18,7 @@
 //! # Quick start (host)
 //!
 //! ```ignore
-//! use solana_mayo::{Mayo2Pubkey, Mayo2Signature};
+//! use solana_mayo2::{Mayo2Pubkey, Mayo2Signature};
 //!
 //! let pubkey = Mayo2Pubkey::try_from(&pk_bytes[..])?;
 //! let signature = Mayo2Signature::try_from(&sig_bytes[..])?;

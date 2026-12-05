@@ -4,7 +4,7 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-# Exists only to host integration tests for `solana-mayo` (KAT / soak /
+# Exists only to host integration tests for `solana-mayo2` (KAT / soak /
 # differential) without polluting the main crate's dependency surface. Run
 # via `cargo test -p host-tests` (or `cargo test` from the workspace root).
 
@@ -12,7 +12,7 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
-solana-mayo = { path = ".." }
+solana-mayo2 = { path = ".." }
 # Independent primitives for the spec-mirror reference verifier, so the
 # differential tests also cross-check the crate's own AES and SHAKE.
 aes = "0.8.4"

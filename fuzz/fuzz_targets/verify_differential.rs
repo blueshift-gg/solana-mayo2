@@ -13,7 +13,7 @@ use std::cell::RefCell;
 
 use host_tests::reference::{self, MAYO2, Matrix};
 use libfuzzer_sys::fuzz_target;
-use solana_mayo::{
+use solana_mayo2::{
     MAYO2_PREPARED_PUBKEY_LEN, MAYO2_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey,
     Mayo2Pubkey, Mayo2Signature,
 };

@@ -1,9 +1,9 @@
 # Solana MAYO-2
 
-[![CI](https://github.com/blueshift-gg/solana-mayo/actions/workflows/ci.yml/badge.svg)](https://github.com/blueshift-gg/solana-mayo/actions/workflows/ci.yml)
-[![Crates.io](https://img.shields.io/crates/v/solana-mayo.svg)](https://crates.io/crates/solana-mayo)
-[![docs.rs](https://docs.rs/solana-mayo/badge.svg)](https://docs.rs/solana-mayo)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/blueshift-gg/solana-mayo/blob/master/LICENSE)
+[![CI](https://github.com/blueshift-gg/solana-mayo2/actions/workflows/ci.yml/badge.svg)](https://github.com/blueshift-gg/solana-mayo2/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/solana-mayo2.svg)](https://crates.io/crates/solana-mayo2)
+[![docs.rs](https://docs.rs/solana-mayo2/badge.svg)](https://docs.rs/solana-mayo2)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE)
 
 A `no_std`, allocation-free, SVM-optimized **MAYO-2 post-quantum signature
 verification** library (NIST Round 3, verify-only).
@@ -39,13 +39,13 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-solana-mayo = "0.1.0"
+solana-mayo2 = "0.1.0"
 ```
 
 ### Runtime pubkey (host)
 
 ```rust
-use solana_mayo::{Mayo2Pubkey, Mayo2Signature};
+use solana_mayo2::{Mayo2Pubkey, Mayo2Signature};
 
 let pubkey = Mayo2Pubkey::try_from(&pk_bytes[..])?;
 let signature = Mayo2Signature::try_from(&sig_bytes[..])?;
@@ -63,7 +63,7 @@ in a **key account**, written once at registration and borrowed in place on
 every verify:
 
 ```rust
-use solana_mayo::{Mayo2PreparedPubkey, Mayo2Signature};
+use solana_mayo2::{Mayo2PreparedPubkey, Mayo2Signature};
 
 // Borrow the prepared key straight out of account data — no copy, no heap.
 // `try_from_slice` checks length and 8-byte alignment.
@@ -78,7 +78,7 @@ Expansion (~6.8M CU) exceeds one transaction, so it is split into
 independent steps (AES-CTR seeks) and can resume from any cursor:
 
 ```rust
-use solana_mayo::{Mayo2Pubkey, MAYO2_EXPAND_STEPS};
+use solana_mayo2::{Mayo2Pubkey, MAYO2_EXPAND_STEPS};
 
 pk.prepare_p3_into(out)?;                       // cheap: bit-slice P3
 let done = Mayo2Pubkey::expand_steps_while(pk.pk_seed(), out, cursor, || budget_left())?;
@@ -298,7 +298,7 @@ flipped signature bit rejected each time.
 ## Testing
 
 ```sh
-cargo test --release -p solana-mayo --lib   # GF(16) / layout unit tests
+cargo test --release -p solana-mayo2 --lib   # GF(16) / layout unit tests
 cargo test --release -p host-tests          # KAT, soak, differential, prepared, Lean pins
 cargo build-sbf --manifest-path program/Cargo.toml
 cargo test --release -p program --test tests -- --nocapture   # Mollusk, prints CU
@@ -382,4 +382,4 @@ your own threat model before deploying.
 
 ## License
 
-[MIT](https://github.com/blueshift-gg/solana-mayo/blob/master/LICENSE).
+[MIT](https://github.com/blueshift-gg/solana-mayo2/blob/master/LICENSE).

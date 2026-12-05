@@ -8,7 +8,7 @@ macro_rules! prepared_suite {
     ($m:ident, $kats:ident, $Pk:ident, $Sig:ident, $Prep:ident, $LEN:ident, $STEPS:ident $(,)?) => {
         mod $m {
             use super::*;
-            use solana_mayo::{$LEN, $Pk, $Prep, $STEPS, $Sig};
+            use solana_mayo2::{$LEN, $Pk, $Prep, $STEPS, $Sig};
 
             #[repr(C, align(8))]
             struct Buf([u8; $LEN]);

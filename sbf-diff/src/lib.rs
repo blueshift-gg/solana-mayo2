@@ -14,8 +14,8 @@ pub const RETURN_LEN: usize = 1 + 32 + 32;
 
 #[cfg(any(target_arch = "bpf", target_os = "solana"))]
 mod entry {
-    use solana_mayo::Mayo2Signature;
-    use solana_mayo::{MAYO2_PREPARED_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey};
+    use solana_mayo2::Mayo2Signature;
+    use solana_mayo2::{MAYO2_PREPARED_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey};
 
     #[panic_handler]
     fn panic(_info: &core::panic::PanicInfo) -> ! {

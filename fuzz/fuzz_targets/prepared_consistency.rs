@@ -10,7 +10,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use solana_mayo::{MAYO2_EXPAND_STEPS, MAYO2_PREPARED_PUBKEY_LEN, MAYO2_PUBKEY_LEN, Mayo2Pubkey};
+use solana_mayo2::{MAYO2_EXPAND_STEPS, MAYO2_PREPARED_PUBKEY_LEN, MAYO2_PUBKEY_LEN, Mayo2Pubkey};
 
 const LEN: usize = MAYO2_PREPARED_PUBKEY_LEN;
 const STEPS: usize = MAYO2_EXPAND_STEPS;

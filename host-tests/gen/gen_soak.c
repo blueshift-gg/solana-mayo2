@@ -1,4 +1,4 @@
-// Soak-corpus generator for solana-mayo's differential tests.
+// Soak-corpus generator for solana-mayo2's differential tests.
 //
 // Builds against MAYO-C (NIST Round 3, ENABLE_PARAMS_DYNAMIC) and writes,
 // per parameter set, KEYS fresh key pairs each with MSGS signatures over

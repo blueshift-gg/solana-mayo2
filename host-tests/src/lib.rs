@@ -1,4 +1,4 @@
-//! Shared helpers for the `solana-mayo` integration tests: the NIST KAT
+//! Shared helpers for the `solana-mayo2` integration tests: the NIST KAT
 //! vectors (first 10 entries of each Round 3 `.rsp` from MAYO-C) parsed
 //! into `(pk, msg, sig)` triples.
 
@@ -47,7 +47,7 @@ fn parse(rsp: &str, sig_len: usize) -> Vec<Kat> {
 }
 
 pub fn mayo2_kats() -> Vec<Kat> {
-    parse(MAYO2_RSP, solana_mayo::MAYO2_SIGNATURE_LEN)
+    parse(MAYO2_RSP, solana_mayo2::MAYO2_SIGNATURE_LEN)
 }
 
 pub mod reference;
@@ -87,7 +87,7 @@ fn parse_soak(bytes: &[u8], cpk: usize, sig: usize) -> Vec<Soak> {
 pub fn mayo2_soak() -> Vec<Soak> {
     parse_soak(
         include_bytes!("../tests/fixtures/mayo2_soak.bin"),
-        solana_mayo::MAYO2_PUBKEY_LEN,
-        solana_mayo::MAYO2_SIGNATURE_LEN,
+        solana_mayo2::MAYO2_PUBKEY_LEN,
+        solana_mayo2::MAYO2_SIGNATURE_LEN,
     )
 }

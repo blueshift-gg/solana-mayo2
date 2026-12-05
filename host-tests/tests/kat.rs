@@ -11,7 +11,7 @@ macro_rules! kat_suite {
     ($m:ident, $kats:ident, $Pk:ident, $Sig:ident) => {
         mod $m {
             use super::*;
-            use solana_mayo::{$Pk, $Sig};
+            use solana_mayo2::{$Pk, $Sig};
 
             #[test]
             fn all_vectors_verify() {

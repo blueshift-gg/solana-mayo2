@@ -8,11 +8,11 @@ publish = false # demo only; not a crates.io artifact
 crate-type = ["cdylib"]
 
 [features]
-cu-trace = ["solana-mayo/cu-trace"]
+cu-trace = ["solana-mayo2/cu-trace"]
 
 [dependencies]
 solana-program-error = "3.0.1"
-solana-mayo = { path = ".." }
+solana-mayo2 = { path = ".." }
 solana-define-syscall = "5.4.0"
 
 [dev-dependencies]

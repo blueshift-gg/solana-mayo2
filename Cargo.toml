@@ -1,10 +1,10 @@
 [package]
-name = "solana-mayo"
+name = "solana-mayo2"
 authors = ["Dean Little <@deanmlittle>"]
 version = "0.1.0"
 edition = "2024"
 description = "Pure-Rust MAYO-2 (NIST Round 3) signature verification, optimised for Solana SBF programs."
-repository = "https://github.com/blueshift-gg/solana-mayo"
+repository = "https://github.com/blueshift-gg/solana-mayo2"
 license = "MIT"
 keywords = ["mayo", "post-quantum", "signature", "solana", "no-std"]
 categories = ["cryptography", "no-std"]

@@ -29,7 +29,7 @@
 //!   Fails unless the signature is valid. Reads the prepared key in place
 //!   and needs no heap (the verify's state lives on the stack).
 
-use solana_mayo::{
+use solana_mayo2::{
     MAYO2_EXPAND_STEPS, MAYO2_PREPARED_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey,
     Mayo2Pubkey, Mayo2Signature,
 };

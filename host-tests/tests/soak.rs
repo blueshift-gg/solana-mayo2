@@ -9,7 +9,7 @@ macro_rules! soak_suite {
     ($m:ident, $soak:ident, $Pk:ident, $Sig:ident, $Prep:ident $(,)?) => {
         #[test]
         fn $m() {
-            use solana_mayo::{$Pk, $Prep, $Sig};
+            use solana_mayo2::{$Pk, $Prep, $Sig};
             let soak = $soak();
             assert_eq!(soak.len(), 128);
             let mut seed = 0x2545_f491_4f6c_dd1du64;

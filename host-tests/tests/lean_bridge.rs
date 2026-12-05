@@ -9,7 +9,7 @@
 //! with `src/params.rs` / `src/gf16.rs`, so a drift on either side fails
 //! CI. Part 2 is the spec-mirror differential (`tests/differential.rs`).
 
-use solana_mayo::params::mayo2;
+use solana_mayo2::params::mayo2;
 
 const PARAMS: &str = include_str!("../../formal_verification/Mayo/Params.lean");
 const BINS: &str = include_str!("../../formal_verification/Mayo/MultiplyBins.lean");

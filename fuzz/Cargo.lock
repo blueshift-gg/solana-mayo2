@@ -118,7 +118,7 @@ version = "0.0.0"
 dependencies = [
  "aes",
  "sha3",
- "solana-mayo",
+ "solana-mayo2",
 ]
 
 [[package]]
@@ -194,7 +194,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8506988b0997022c4f2801985d9c4dccfb18c16e6a38f30390a47d54efeca805"
 
 [[package]]
-name = "solana-mayo"
+name = "solana-mayo2"
 version = "0.1.0"
 dependencies = [
  "solana-define-syscall",
@@ -203,12 +203,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "solana-mayo-fuzz"
+name = "solana-mayo2-fuzz"
 version = "0.0.0"
 dependencies = [
  "host-tests",
  "libfuzzer-sys",
- "solana-mayo",
+ "solana-mayo2",
 ]
 
 [[package]]

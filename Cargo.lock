@@ -1040,7 +1040,7 @@ version = "0.0.0"
 dependencies = [
  "aes",
  "sha3",
- "solana-mayo",
+ "solana-mayo2",
 ]
 
 [[package]]
@@ -1501,7 +1501,7 @@ dependencies = [
  "solana-define-syscall 5.4.0",
  "solana-hash",
  "solana-instruction 4.0.0",
- "solana-mayo",
+ "solana-mayo2",
  "solana-message 4.4.0",
  "solana-program-error",
 ]
@@ -1691,7 +1691,7 @@ dependencies = [
  "solana-address 2.9.1",
  "solana-define-syscall 5.4.0",
  "solana-instruction 4.0.0",
- "solana-mayo",
+ "solana-mayo2",
 ]
 
 [[package]]
@@ -2312,7 +2312,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "solana-mayo"
+name = "solana-mayo2"
 version = "0.1.0"
 dependencies = [
  "solana-define-syscall 5.4.0",

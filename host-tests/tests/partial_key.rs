@@ -18,7 +18,7 @@
 
 use host_tests::mayo2_kats;
 use host_tests::reference::gf_mul;
-use solana_mayo::{
+use solana_mayo2::{
     MAYO2_EXPAND_STEPS, MAYO2_PREPARED_PUBKEY_LEN, MAYO2_SIGNATURE_LEN, Mayo2PreparedPubkey,
     Mayo2Pubkey, Mayo2Signature,
 };

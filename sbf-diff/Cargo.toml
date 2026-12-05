@@ -15,7 +15,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-solana-mayo = { path = ".." }
+solana-mayo2 = { path = ".." }
 solana-define-syscall = "5.4.0"
 
 [dev-dependencies]

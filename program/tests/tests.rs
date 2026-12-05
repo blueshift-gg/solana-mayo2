@@ -11,7 +11,7 @@ use mollusk_svm::result::InstructionResult;
 use solana_account::Account;
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
-use solana_mayo::{MAYO2_PREPARED_PUBKEY_LEN, MAYO2_PUBKEY_LEN, Mayo2PreparedPubkey};
+use solana_mayo2::{MAYO2_PREPARED_PUBKEY_LEN, MAYO2_PUBKEY_LEN, Mayo2PreparedPubkey};
 use solana_message::v1::{self, TransactionConfig};
 
 const KEY_HEADER_LEN: usize = 32;
@@ -390,7 +390,7 @@ fn soak_corpus_on_chain() {
 /// program end to end.
 #[test]
 fn mutated_batch_matches_host() {
-    use solana_mayo::{Mayo2Pubkey, Mayo2Signature};
+    use solana_mayo2::{Mayo2Pubkey, Mayo2Signature};
     let (m, program_id) = mollusk();
     let soak = mayo2_soak();
     let mut seed = 0x9e37_79b9_7f4a_7c15u64;

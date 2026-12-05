@@ -29,7 +29,7 @@ macro_rules! diff_suite {
     ($m:ident, $p:expr, $kats:ident, $soak:ident, $L:expr, $Pk:ident, $Sig:ident, $Prep:ident $(,)?) => {
         mod $m {
             use super::*;
-            use solana_mayo::{$Pk, $Prep, $Sig};
+            use solana_mayo2::{$Pk, $Prep, $Sig};
 
             const P: &Params = &$p;
 
@@ -88,7 +88,7 @@ macro_rules! diff_suite {
                 // Random compact keys: arbitrary P3 and seed.
                 let mut rng = Rng(0x0123_4567_89ab_cdef ^ $L as u64);
                 for _ in 0..3 {
-                    let mut pk = vec![0u8; solana_mayo::params::$m::PUBKEY_LEN];
+                    let mut pk = vec![0u8; solana_mayo2::params::$m::PUBKEY_LEN];
                     rng.fill(&mut pk);
                     let mut sig = vec![0u8; P.sig_len()];
                     rng.fill(&mut sig);
