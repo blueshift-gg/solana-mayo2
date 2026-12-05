@@ -10,8 +10,9 @@ keywords = ["mayo", "post-quantum", "signature", "solana", "no-std"]
 categories = ["cryptography", "no-std"]
 readme = "README.md"
 # The sBPF kernels (`asm/*.s`) must ship: `build.rs` assembles them when a
-# dependent builds for Solana. The Lean bridge and CI stay in the repo.
-exclude = ["/formal_verification", "/.github"]
+# dependent builds for Solana. The Lean bridge, CI, fuzzing and the SBF
+# differential harness stay in the repo.
+exclude = ["/formal_verification", "/.github", "/fuzz", "/sbf-diff"]
 
 [lib]
 
@@ -19,6 +20,10 @@ exclude = ["/formal_verification", "/.github"]
 members = [
     "host-tests",
     "program",
+    "sbf-diff",
+]
+exclude = [
+    "fuzz",
 ]
 
 [features]

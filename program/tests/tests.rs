@@ -381,3 +381,63 @@ fn soak_corpus_on_chain() {
         );
     }
 }
+
+/// The demo program's accept / reject must equal the host verifier's on a
+/// batch of near-valid signatures: for every soak record, mutations of
+/// `s` nibbles (to every other value), salt bytes, the last `s` byte's high
+/// nibble, the message, and a no-op "mutation" (which must still verify).
+/// `sbf-diff/` compares the whole evaluated vector; this checks the real
+/// program end to end.
+#[test]
+fn mutated_batch_matches_host() {
+    use solana_mayo::{Mayo2Pubkey, Mayo2Signature};
+    let (m, program_id) = mollusk();
+    let soak = mayo2_soak();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let (mut account, mut prep, mut last_pk) = (None, None, Vec::new());
+    let (mut runs, mut accepted) = (0, 0);
+    for (i, r) in soak.iter().enumerate().step_by(4) {
+        if r.pk != last_pk {
+            account = Some(ready_account(&program_id, &r.pk));
+            prep = Some(Mayo2PreparedPubkey::new_boxed(
+                &Mayo2Pubkey::try_from(&r.pk[..]).unwrap(),
+            ));
+            last_pk = r.pk.clone();
+        }
+        let (acct, prep) = (account.as_ref().unwrap(), prep.as_deref().unwrap());
+        for j in 0..6 {
+            let (mut sig, mut msg) = (r.sig.clone(), r.msg.clone());
+            match j {
+                0 => {} // unchanged: must verify
+                1 => {
+                    let at = (next() % 430) as usize;
+                    sig[at / 2] ^= ((1 + next() % 15) as u8) << (4 * (at % 2));
+                }
+                2 => sig[214] ^= 0x80,
+                3 => sig[215 + (next() % 24) as usize] ^= 1 << (next() % 8),
+                4 => msg.push(0),
+                _ => {
+                    let at = (next() % 239) as usize;
+                    sig[at] ^= 1 + (next() % 255) as u8;
+                }
+            }
+            let host = Mayo2Signature::try_from(&sig[..])
+                .unwrap()
+                .verify_with_prepared(&msg, prep);
+            let chain = !verify(&m, program_id, acct.clone(), &sig, &msg)
+                .program_result
+                .is_err();
+            assert_eq!(chain, host, "soak record {i}, mutation {j}");
+            assert_eq!(host, j == 0, "soak record {i}, mutation {j}");
+            runs += 1;
+            accepted += chain as usize;
+        }
+    }
+    println!("mutated batch: {runs} on-chain verifies, {accepted} accepted");
+}

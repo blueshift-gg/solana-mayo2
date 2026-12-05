@@ -1682,6 +1682,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sbf-diff"
+version = "0.0.0"
+dependencies = [
+ "host-tests",
+ "mollusk-svm",
+ "solana-account",
+ "solana-address 2.9.1",
+ "solana-define-syscall 5.4.0",
+ "solana-instruction 4.0.0",
+ "solana-mayo",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

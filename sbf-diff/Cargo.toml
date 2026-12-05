@@ -1,0 +1,29 @@
+[package]
+name = "sbf-diff"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Test-only SBF program: returns the whole evaluated vector `P*(s) + L(s)`
+# and the target `t` (plus the accept bit) for a prepared key held in its
+# one account, so the Mollusk tests in `tests/` can compare the sBPF kernels
+# (`asm/`) with the host Rust fallbacks and the spec-mirror reference on
+# far more than accept / reject. Build with
+# `cargo build-sbf --manifest-path sbf-diff/Cargo.toml`.
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+solana-mayo = { path = ".." }
+solana-define-syscall = "5.4.0"
+
+[dev-dependencies]
+mollusk-svm = "0.17.1"
+solana-instruction = "4"
+solana-address = "2.6.0"
+solana-account = "5"
+host-tests = { path = "../host-tests" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

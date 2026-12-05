@@ -302,7 +302,16 @@ cargo test --release -p solana-mayo --lib   # GF(16) / layout unit tests
 cargo test --release -p host-tests          # KAT, soak, differential, prepared, Lean pins
 cargo build-sbf --manifest-path program/Cargo.toml
 cargo test --release -p program --test tests -- --nocapture   # Mollusk, prints CU
+cargo build-sbf --manifest-path sbf-diff/Cargo.toml
+cargo test --release -p sbf-diff --test differential   # sBPF kernels vs host vs reference
+cargo +nightly fuzz run -O verify_mutated               # also verify_differential, prepared_consistency, codec
+cargo +nightly miri test -p host-tests --test miri      # the host path's unsafe code under Miri
 ```
+
+`sbf-diff/` is a test-only program that returns the whole evaluated vector
+`P*(s) + L(s)` and `t` from chain, so the sBPF kernels are compared with the
+host fallbacks and the reference on every bit, not just on accept / reject
+(`MAYO_SBF_DIFF_CASES` scales it).
 
 `--features cu-trace` on the program logs remaining compute at every verify
 phase boundary (the breakdown above).
@@ -327,10 +336,13 @@ For the underlying cryptography see [MAYO](https://pqmayo.org) and the
 ### Common footguns
 
 1. **Never verify against a partially expanded key.** Unexpanded cells
-   read as zero, and a key that is mostly zero is far easier to forge
-   against. `verify_with_prepared` cannot tell; your program must track
-   expansion state (as the demo's `KEY_READY` state byte does) and refuse to verify
-   before the last step.
+   read as zero, and such a key is **forgeable by linear algebra** for any
+   message through at least the first ~70% of the expansion steps
+   (`host-tests/tests/partial_key.rs` does it). `verify_with_prepared`
+   cannot tell; your program must track expansion state and refuse to
+   verify before the last step: the demo keeps a `KEY_READY` state byte,
+   and with `prepare_prefix_into` the key is complete exactly when the
+   account reaches full length (as Vector checks).
 2. **Wire-format validity ≠ a valid pubkey.** Any 2 928-byte buffer parses
    as a compact key. Bind keys to identities with a registration challenge
    if that matters.

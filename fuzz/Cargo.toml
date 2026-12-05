@@ -1,0 +1,61 @@
+[package]
+name = "solana-mayo-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# cargo-fuzz targets (nightly), from the repository root:
+#
+#   cargo +nightly fuzz run -O <target> -- -fork=4 -max_total_time=1200 -max_len=4096
+#
+# Targets: verify_differential (arbitrary sig ‖ pk ‖ msg vs the spec-mirror
+# reference), verify_mutated (mutations of genuine KAT / soak signatures),
+# prepared_consistency (stepped vs one-shot expansion), codec (parsing,
+# round trips, t). Seed verify_differential with the KATs for a head start.
+#
+# Excluded from the main workspace and from the published crate. The host
+# build runs the Rust fallbacks, not the sBPF kernels; those are covered by
+# `sbf-diff/` (Mollusk).
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+solana-mayo = { path = ".." }
+host-tests = { path = "../host-tests" }
+
+# Own workspace, so the fuzz build never joins the main one.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "verify_differential"
+path = "fuzz_targets/verify_differential.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verify_mutated"
+path = "fuzz_targets/verify_mutated.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "prepared_consistency"
+path = "fuzz_targets/prepared_consistency.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "codec"
+path = "fuzz_targets/codec.rs"
+test = false
+doc = false
+bench = false
