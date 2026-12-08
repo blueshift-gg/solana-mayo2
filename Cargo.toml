@@ -32,7 +32,7 @@ cu-trace = []
 
 [dependencies]
 solana-program-error = "3.0.1"
-solana-shake256 = "0.1.0"
+solana-shake = "0.1.1"
 
 [target.'cfg(any(target_arch = "bpf", target_os = "solana"))'.dependencies]
 solana-define-syscall = "5.4.0"

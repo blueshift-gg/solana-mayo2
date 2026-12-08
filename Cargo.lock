@@ -2317,7 +2317,7 @@ version = "0.0.1"
 dependencies = [
  "solana-define-syscall 5.4.0",
  "solana-program-error",
- "solana-shake256",
+ "solana-shake",
 ]
 
 [[package]]
@@ -2622,10 +2622,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "solana-shake256"
-version = "0.1.0"
+name = "solana-shake"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77f22686947f57bebe56955556ea6a13b4994d203611fdf4e2bd96020c36c3fc"
+checksum = "01afca2d63fff9bb19b61ee09ecc0a7a570b949aee24544d4dc4301a78887d06"
 
 [[package]]
 name = "solana-signature"

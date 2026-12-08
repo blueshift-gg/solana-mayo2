@@ -2,7 +2,7 @@
 //! `Verify`.
 
 use crate::params::{LAMBDA_SEED_BYTES, MAX_DIGEST_BYTES, MAX_SALT_BYTES};
-use solana_shake256::Shake256;
+use solana_shake::Shake256;
 
 /// `Decode_GF(16)` (spec): unpack a byte stream into nibbles, low nibble
 /// first per byte. For MAYO-2 every call site has an even `out.len()`,
@@ -69,10 +69,9 @@ pub fn decode_nibbles(input: &[u8], out: &mut [u8]) {
 pub fn shake256_digest(message: &[u8]) -> [u8; MAX_DIGEST_BYTES] {
     let mut h = Shake256::new();
     h.absorb(message);
-    h.finalize();
     // SHAKE is a stream: smaller parameter sets use a prefix of this.
     let mut out = [0u8; MAX_DIGEST_BYTES];
-    h.squeeze(&mut out);
+    h.finalize().squeeze(&mut out);
     out
 }
 
@@ -94,6 +93,5 @@ pub fn target_and_lambda_seed(digest: &[u8], salt: &[u8], out: &mut [u8; MAX_T_E
     tmp[d..n].copy_from_slice(salt);
     let mut h = Shake256::new();
     h.absorb(&tmp[..n]);
-    h.finalize();
-    h.squeeze(out);
+    h.finalize().squeeze(out);
 }
