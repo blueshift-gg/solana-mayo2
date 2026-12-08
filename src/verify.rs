@@ -635,9 +635,13 @@ fn row_frame<
     rows: &RowGroups<N, K>,
 ) {
     // Group ranges as pointers into `g.cols` (group starts as for `rows`).
+    // The ranges and the pointer move below share this one raw pointer, so
+    // the move does not invalidate the ranges.
+    let cols = g.cols.as_mut_ptr() as *mut *const u8;
     let mut range = [[[core::ptr::null::<*const u8>(); 2]; 16]; K];
     for c in 0..K {
-        let base = g.cols[c].as_ptr();
+        // SAFETY: list c of `k` lists of `n` pointers.
+        let base = unsafe { cols.add(c * N) } as *const *const u8;
         for p in 0..16 {
             let end = if p < 15 {
                 rows.start[c][p + 1] as usize
@@ -655,14 +659,18 @@ fn row_frame<
     const { assert!(N * 8 * L / 16 <= 256) };
     let lam_ctr = Aes128CtrByte::new(ctx.rk, ctx.iv);
     for r in 0..N {
-        // The kernels reach `PS_KERNELS` rows past a column pointer: from
-        // here on, point every column at row `PS_KERNELS`.
+        // The kernels reach at most `PS_KERNELS − 1` rows past a column
+        // pointer: from here on, point every column at row `PS_KERNELS`.
         #[cfg(any(target_arch = "bpf", target_os = "solana"))]
         if r == PS_KERNELS {
-            for col in g.cols.iter_mut().flatten() {
-                // SAFETY: stays inside the key, whose last column starts n
-                // cells before its end (n > `PS_KERNELS`). From here on only
-                // columns j ≥ r are read, and they hold row `PS_KERNELS`.
+            // SAFETY: the `k·n` list entries, through the pointer the
+            // ranges derive from.
+            let all = unsafe { core::slice::from_raw_parts_mut(cols, K * N) };
+            for col in all {
+                // SAFETY: the new pointer stays inside the key, whose last
+                // column starts n cells before its end (n > `PS_KERNELS`).
+                // From here on only columns j ≥ r are read, and they hold
+                // row `PS_KERNELS`.
                 *col = unsafe { col.add(PS_KERNELS * 8 * L) };
             }
         }

@@ -214,7 +214,7 @@ Findings, all **measured** on SBF:
   records*, INDOCRYPT 2008). λ's 172 blocks differ only in input byte 15,
   so after round 1 only one column depends on it (one lookup) and in round
   2 one byte per column (four lookups). The rest of rounds 0–2 is computed
-  once per verify (−30k).
+  once per verify (−35k).
 
 ## How it is fast
 

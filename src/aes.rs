@@ -344,7 +344,8 @@ impl<'a> Aes128CtrByte<'a> {
                 u32::from_le_bytes([iv[12], iv[13], iv[14], iv[15]]),
             ];
             let mut cache = [0u64; 6];
-            // SAFETY: the kernel reads 44 + 44 + 4 words and writes 6.
+            // SAFETY: the kernel reads `rkx[0..12]` and the 4 IV words and
+            // writes the 6 cache words.
             unsafe {
                 mayo_aes128_ctr_init(
                     rk.w.as_ptr(),
@@ -365,8 +366,9 @@ impl<'a> Aes128CtrByte<'a> {
         assert!(out.len().is_multiple_of(16) && first_block as usize + out.len() / 16 <= 256);
         #[cfg(any(target_arch = "bpf", target_os = "solana"))]
         for (i, block) in out.chunks_exact_mut(16).enumerate() {
-            // SAFETY: the kernel reads 44 + 44 + 6 words and writes 16 bytes
-            // (sBPF stores need no alignment).
+            // SAFETY: the kernel reads `rk[40..44]`, `rkx[12..40]` and the 6
+            // cache words, and writes 16 bytes (sBPF stores need no
+            // alignment).
             unsafe {
                 mayo_aes128_ctr(
                     self.rk.w.as_ptr(),
