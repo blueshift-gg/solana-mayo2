@@ -47,7 +47,7 @@
 
 use core::mem::MaybeUninit;
 
-use crate::aes::{Aes128RoundKeys, aes128_ctr, aes128_key_schedule};
+use crate::aes::{Aes128CtrByte, Aes128RoundKeys, aes128_key_schedule};
 use crate::codec::{MAX_T_ENC, decode_nibbles, shake256_digest, target_and_lambda_seed};
 use crate::gf16::{CHAIN_X, CHAIN_X_INV, mul_z_mod_f, to_bitsliced};
 use crate::params::LAMBDA_SEED_BYTES;
@@ -478,11 +478,19 @@ type Range = [*const *const u8; 2];
 /// dummy the walk may step but never reads.
 type ColRanges = [Range; 16];
 
+/// Row offsets with their own `ps_col` kernel: rows `r` and `r + 43` share
+/// one, so `asm/ps_col.s` holds half the code. [`row_frame`] moves the
+/// column pointers once, so `n ≤ 2 · PS_KERNELS`.
+#[cfg(any(target_arch = "bpf", target_os = "solana"))]
+const PS_KERNELS: usize = 43;
+
 /// Row `r` of `PS`: for every column `c`, `PS[r][c] = Σ_{j ≥ r}
 /// s_c[j]·P[r][j]` by [`ps_col`], then column `r` leaves its group in every
-/// column's ranges. On SBF this is row `r`'s hand-scheduled kernel from
-/// `asm/ps_col.s` (all `k` columns, the row offset `32·r` and `adv` offset
-/// baked into its load immediates).
+/// column's ranges. On SBF this is the hand-scheduled kernel from
+/// `asm/ps_col.s` for row offset `r mod PS_KERNELS` (a loop over the `k`
+/// columns, with that row offset baked into its load immediates);
+/// [`row_frame`] moves the column pointers forward past the first
+/// `PS_KERNELS` rows.
 #[inline(always)]
 fn walk_row<const N: usize, const K: usize, const L: usize>(
     r: usize,
@@ -493,14 +501,16 @@ fn walk_row<const N: usize, const K: usize, const L: usize>(
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     {
         unsafe extern "C" {
-            static mayo_ps_rows: [unsafe extern "C" fn(*mut ColRanges, *const u8, *mut u64); 86];
+            static mayo_ps_rows:
+                [unsafe extern "C" fn(*mut ColRanges, *const u8, *mut u64); PS_KERNELS];
         }
         // SAFETY: k = 5, L = 4, r < 86; the ranges point into live column
-        // lists and `adv` holds offsets of slots in them.
+        // lists, moved forward by `PS_KERNELS` rows once `r` passes them,
+        // and `adv[r]` holds offsets of slots in them.
         unsafe {
-            (mayo_ps_rows[r])(
+            (mayo_ps_rows[r % PS_KERNELS])(
                 range.as_mut_ptr(),
-                adv.as_ptr() as *const u8,
+                adv[r].as_ptr(),
                 out.as_mut_ptr() as *mut u64,
             )
         };
@@ -621,13 +631,17 @@ fn row_frame<
 >(
     ctx: &Ctx<N, K, L>,
     bases: &PsBases<L, K>,
-    g: &Groups<N, K>,
+    g: &mut Groups<N, K>,
     rows: &RowGroups<N, K>,
 ) {
     // Group ranges as pointers into `g.cols` (group starts as for `rows`).
+    // The ranges and the pointer move below share this one raw pointer, so
+    // the move does not invalidate the ranges.
+    let cols = g.cols.as_mut_ptr() as *mut *const u8;
     let mut range = [[[core::ptr::null::<*const u8>(); 2]; 16]; K];
     for c in 0..K {
-        let base = g.cols[c].as_ptr();
+        // SAFETY: list c of `k` lists of `n` pointers.
+        let base = unsafe { cols.add(c * N) } as *const *const u8;
         for p in 0..16 {
             let end = if p < 15 {
                 rows.start[c][p + 1] as usize
@@ -637,7 +651,29 @@ fn row_frame<
             range[c][p] = unsafe { [base.add(rows.start[c][p] as usize), base.add(end)] };
         }
     }
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    const {
+        assert!(N <= 2 * PS_KERNELS)
+    };
+    // λ is keystream blocks 0..2n, each index a byte.
+    const { assert!(N * 8 * L / 16 <= 256) };
+    let lam_ctr = Aes128CtrByte::new(ctx.rk, ctx.iv);
     for r in 0..N {
+        // The kernels reach at most `PS_KERNELS − 1` rows past a column
+        // pointer: from here on, point every column at row `PS_KERNELS`.
+        #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+        if r == PS_KERNELS {
+            // SAFETY: the `k·n` list entries, through the pointer the
+            // ranges derive from.
+            let all = unsafe { core::slice::from_raw_parts_mut(cols, K * N) };
+            for col in all {
+                // SAFETY: the new pointer stays inside the key, whose last
+                // column starts n cells before its end (n > `PS_KERNELS`).
+                // From here on only columns j ≥ r are read, and they hold
+                // row `PS_KERNELS`.
+                *col = unsafe { col.add(PS_KERNELS * 8 * L) };
+            }
+        }
         // SAFETY: this frame's row r of PS; written here, read after the walk.
         let ps = unsafe { &mut *ps_row(bases, r) };
         walk_row::<N, K, L>(r, &mut range, &g.adv, ps);
@@ -647,7 +683,7 @@ fn row_frame<
         // SAFETY: `[u64; L]` is `8·L` bytes.
         let lam_bytes =
             unsafe { core::slice::from_raw_parts_mut(lam.as_mut_ptr() as *mut u8, 8 * L) };
-        aes128_ctr(ctx.rk, ctx.iv, (r * 8 * L / 16) as u32, lam_bytes);
+        lam_ctr.keystream((r * 8 * L / 16) as u8, lam_bytes);
         let lam = to_bitsliced(&lam);
         for l in 0..L {
             ps[0][l] ^= lam[l];

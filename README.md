@@ -11,9 +11,9 @@ verification** library (NIST Round 3, verify-only).
 ## Features
 
 - **no_std, allocation-free, no heap**; only dependency is the shared
-  [`solana-shake256`](https://crates.io/crates/solana-shake256) primitive.
+  [`solana-shake`](https://crates.io/crates/solana-shake) primitive.
   The verify's ~21 KiB of state lives on the SBF stack.
-- **~456k–483k CU per verify, one transaction**, measured via Mollusk SVM,
+- **~421k–449k CU per verify, one transaction**, measured via Mollusk SVM,
   reading the expanded key **zero-copy** out of its account.
 - **One-transaction key registration**: the 2 928-byte compact key fits a
   **TXv1** transaction (SIMD-0385, 4 096 B), and is expanded into its key
@@ -148,12 +148,12 @@ platform-tools v1.57, SBPF v0 and v3 identical):
 
 | Path                                            | Cost                                   |
 | ----------------------------------------------- | -------------------------------------- |
-| `verify_with_prepared` (one transaction)        | **~456k–483k CU** (270 on-chain verifies) |
+| `verify_with_prepared` (one transaction)        | **~421k–449k CU** (270 on-chain verifies) |
 | Register (`Register`, TXv1)                     | 3 298 B transaction, ~1.38M CU         |
 | Key expansion (`Register` + 4 × `Expand`)       | 5 instructions, 6.77M CU total         |
 | Verify transaction                              | 488 B + message                        |
 | Key account                                     | 119 744 B, ~0.834 SOL rent (refundable on close) |
-| Program                                         | ~1 MB                                  |
+| Program                                         | ~270 KB                                |
 
 Verify cost depends on the message length only through `SHAKE256(message)`
 (~10k CU per 136-byte block); everything else is fixed.
@@ -164,8 +164,8 @@ Where verify's compute goes (KAT 0):
 | Phase                                                        |    CU |
 | ------------------------------------------------------------ | ----: |
 | 2 × SHAKE256 (digest, `t ‖ λ-seed`)                           |   20k |
-| `PS` by streamed groups: 18.7k cell visits + chain overhead  | ~247k |
-| λ: 172 AES-128 blocks (~845 CU each) + bit-slice             | ~145k |
+| `PS` by streamed groups: 18.7k cell visits + chain overhead  | ~242k |
+| λ: 172 AES-128 blocks (~675 CU each) + bit-slice             | ~115k |
 | 15 symmetric slots by streamed row groups                    |  ~25k |
 | AES key schedule, group sort, `compute_rhs`, glue            |  ~24k |
 
@@ -183,7 +183,11 @@ Where verify's compute goes (KAT 0):
 | SPS fan as an sBPF kernel                                               | 500k–523k    | 5 ixs       |
 | Column-major key, **one kernel per row** (row offset as an immediate)   | 483k–505k    | 5 ixs       |
 | **Streamed symmetric slots** (no bins, no `multiply_bins` in verify)    | 475k–498k    | 5 ixs       |
-| Tighter sort, fused 5-column row kernels, chains joined in registers    | **461k–483k** | **5 ixs**  |
+| Tighter sort, fused 5-column row kernels, chains joined in registers    | 461k–483k    | 5 ixs       |
+| Row kernels loop over the 5 columns (program 1 MB → 350 KB)             | 464k–486k    | 5 ixs       |
+| One Horner chain; the first cell loads the accumulator                  | 458k–480k    | 5 ixs       |
+| 43 row-offset kernels, column pointers moved once (→ 270 KB)            | 461k–484k    | 5 ixs       |
+| λ by counter-mode caching (rounds 0–2 shared by all 172 blocks)         | **426k–449k** | **5 ixs**  |
 
 Findings, all **measured** on SBF:
 
@@ -195,11 +199,22 @@ Findings, all **measured** on SBF:
 - **Program size buys CU.** Specialising kernels per row / per slot turns
   offsets into load immediates. Byte-*pair* AES tables (one `ldxw` per two
   state bytes) measured −34k verify and one fewer expansion instruction, but
-  cost 3 MiB of program, so they are **not** used.
+  cost 3 MiB of program, so they are **not** used. Only the offset in the
+  hot cell loop pays: unrolling `ps_col`'s 5 columns as well cost 670 KB
+  of program for 2.8k CU, so each row kernel loops over them; and rows `r`
+  and `r + 43` share a kernel, the column pointers moved once at row 43
+  (−90 KB for ~3k CU).
 - **Bit-sliced AES loses ~2×** to T-tables on SBF: the S-box circuit's live
   set does not fit ten registers.
-- **The two `multiply_bins` chains join in registers**: starting the `x`
-  chain from `x⁻⁷·A` ends at `A + x·B` with nothing parked in memory.
+- **One Horner chain, not two.** Every nonzero GF(16) value is a power of
+  `x`, so `acc ← x·acc + group` over the groups by descending exponent
+  gives `Σ_v v·group[v]` in 14 steps; the two `multiply_bins` chains took
+  21 per column (−3k).
+- **Counter-mode caching** (Bernstein–Schwabe, *New AES software speed
+  records*, INDOCRYPT 2008). λ's 172 blocks differ only in input byte 15,
+  so after round 1 only one column depends on it (one lookup) and in round
+  2 one byte per column (four lookups). The rest of rounds 0–2 is computed
+  once per verify (−35k).
 
 ## How it is fast
 
@@ -228,11 +243,13 @@ contraction and a polynomial reduction.
 - **Hand-scheduled sBPF kernels** (`asm/`, generated by `asm/gen_*.py`,
   assembled by `build.rs` with the platform-tools `clang` for the Solana
   target only; host builds use the Rust forms they are generated from):
-  - `ps_col` — 86 per-row kernels (dispatched through a table), each doing
-    all 5 columns with the row offset `32·r` as a load immediate;
+  - `ps_col` — 43 row-offset kernels (dispatched through a table), each a
+    loop over the 5 columns with the row offset `32·(r mod 43)` as a load
+    immediate;
   - `aes128` — T-table AES with the state as *pre-scaled 16-bit lanes*
     (byte × 8, linear over XOR): a lookup is `ldxh, add, ldxdw, xor`,
-    ~800 instructions per block (LLVM: ~1 290);
+    ~800 instructions per block (LLVM: ~1 290), ~625 for λ's blocks from
+    the counter-mode cache;
   - `sps_slot` — one kernel per symmetric slot `{a, c}`, column offsets as
     load immediates.
 - **Budget-driven expansion.** Expansion runs AES in short bursts with a
@@ -354,7 +371,7 @@ For the underlying cryptography see [MAYO](https://pqmayo.org) and the
    legacy limit: register with a **TXv1** transaction. TXv1 gets **0**
    loaded-accounts-data budget unless it asks — set
    `loaded_accounts_data_size_limit` to cover the key account plus the
-   program (~1.1 MB), or the transaction fails to load.
+   program (~0.4 MB), or the transaction fails to load.
 6. **The prepared format is version-specific.** It is an internal layout
    (bit-slicing, cell order) and has changed between versions. Keep the
    compact key (or its seed and `P3`) so a key can be re-expanded after an

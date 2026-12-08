@@ -82,9 +82,11 @@ pub const CHAIN_X: [usize; 7] = [11, 12, 6, 3, 8, 4, 2];
 /// running values are live at once and SBF spills; here each chain runs to
 /// completion.
 ///
-/// Verify no longer calls this — `ps_col` and the slot kernels run the same
-/// chains streamed (see `chainAcc_eq_schedule` in the Lean bridge) — but it
-/// stays as the reference those chains are checked against.
+/// Verify no longer calls this — the slot kernels and the host `ps_col` run
+/// the same chains streamed (see `chainAcc_eq_schedule` in the Lean bridge),
+/// and the `ps_col` kernel one Horner chain over the same groups (see
+/// `asm/gen_pscol.py`) — but it stays as the reference they are checked
+/// against.
 #[cfg(test)]
 pub fn multiply_bins<const L: usize>(bins: &[[u64; L]; 16], out: &mut [u64; L]) {
     let ld = |v: usize| {

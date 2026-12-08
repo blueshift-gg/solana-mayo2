@@ -315,6 +315,75 @@ pub fn aes128_ctr(rk: &Aes128RoundKeys, iv: &[u8; 16], first_block: u32, out: &m
     }
 }
 
+/// [`aes128_ctr`] for block indices below 256, which change only input byte
+/// 15 (λ is blocks 0..2n, 172 for MAYO-2). On SBF the part of rounds 0 to 2
+/// that does not depend on the index is computed once
+/// (`mayo_aes128_ctr_init` in `asm/aes128.s`) and each block starts from it.
+pub struct Aes128CtrByte<'a> {
+    rk: &'a Aes128RoundKeys,
+    #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+    cache: [u64; 6],
+    #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+    iv: &'a [u8; 16],
+}
+
+#[cfg(any(target_arch = "bpf", target_os = "solana"))]
+unsafe extern "C" {
+    fn mayo_aes128_ctr_init(rk: *const u32, rkx: *const u64, iv: *const u32, cache: *mut u64);
+    fn mayo_aes128_ctr(rk: *const u32, rkx: *const u64, cache: *const u64, ctr: u64, out: *mut u32);
+}
+
+impl<'a> Aes128CtrByte<'a> {
+    pub fn new(rk: &'a Aes128RoundKeys, iv: &'a [u8; 16]) -> Self {
+        #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+        {
+            let iv = [
+                u32::from_le_bytes([iv[0], iv[1], iv[2], iv[3]]),
+                u32::from_le_bytes([iv[4], iv[5], iv[6], iv[7]]),
+                u32::from_le_bytes([iv[8], iv[9], iv[10], iv[11]]),
+                u32::from_le_bytes([iv[12], iv[13], iv[14], iv[15]]),
+            ];
+            let mut cache = [0u64; 6];
+            // SAFETY: the kernel reads `rkx[0..12]` and the 4 IV words and
+            // writes the 6 cache words.
+            unsafe {
+                mayo_aes128_ctr_init(
+                    rk.w.as_ptr(),
+                    rk.x.as_ptr(),
+                    iv.as_ptr(),
+                    cache.as_mut_ptr(),
+                )
+            };
+            Self { rk, cache }
+        }
+        #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+        Self { rk, iv }
+    }
+
+    /// As [`aes128_ctr`]. Panics unless every block index is below 256: the
+    /// cache covers byte 15 alone.
+    pub fn keystream(&self, first_block: u8, out: &mut [u8]) {
+        assert!(out.len().is_multiple_of(16) && first_block as usize + out.len() / 16 <= 256);
+        #[cfg(any(target_arch = "bpf", target_os = "solana"))]
+        for (i, block) in out.chunks_exact_mut(16).enumerate() {
+            // SAFETY: the kernel reads `rk[40..44]`, `rkx[12..40]` and the 6
+            // cache words, and writes 16 bytes (sBPF stores need no
+            // alignment).
+            unsafe {
+                mayo_aes128_ctr(
+                    self.rk.w.as_ptr(),
+                    self.rk.x.as_ptr(),
+                    self.cache.as_ptr(),
+                    first_block as u64 + i as u64,
+                    block.as_mut_ptr() as *mut u32,
+                )
+            };
+        }
+        #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
+        aes128_ctr(self.rk, self.iv, first_block as u32, out);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
