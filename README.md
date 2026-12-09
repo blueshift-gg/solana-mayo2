@@ -74,7 +74,7 @@ let ok = signature.verify_with_prepared(message, prepared);
 
 ### Expanding a key in steps
 
-Expansion (~6.8M CU) exceeds one transaction, so it is split into
+Expansion (~5.5M CU) exceeds one transaction, so it is split into
 independent steps (AES-CTR seeks) and can resume from any cursor:
 
 ```rust
@@ -128,7 +128,7 @@ The demo program (`program/`) shows the intended shape. Instruction data is
 ### Prepared pubkey: a blockchain-specific optimisation
 
 A standard MAYO verifier expands the compact key (an AES-128-CTR stream
-for `P1 ‖ P2`) on every verify. On chain that is ~6.8M CU, far over the
+for `P1 ‖ P2`) on every verify. On chain that is ~5.5M CU, far over the
 1.4M transaction cap — so the expansion is done **once**, into the key
 account, and every verify reads the result. The prepared form also:
 
@@ -150,7 +150,7 @@ platform-tools v1.57, SBPF v0 and v3 identical):
 | ----------------------------------------------- | -------------------------------------- |
 | `verify_with_prepared` (one transaction)        | **~421k–449k CU** (270 on-chain verifies) |
 | Register (`Register`, TXv1)                     | 3 298 B transaction, ~1.38M CU         |
-| Key expansion (`Register` + 4 × `Expand`)       | 5 instructions, 6.77M CU total         |
+| Key expansion (`Register` + 3 × `Expand`)       | 4 instructions, 5.52M CU total         |
 | Verify transaction                              | 488 B + message                        |
 | Key account                                     | 119 744 B, ~0.834 SOL rent (refundable on close) |
 | Program                                         | ~270 KB                                |
@@ -187,7 +187,8 @@ Where verify's compute goes (KAT 0):
 | Row kernels loop over the 5 columns (program 1 MB → 350 KB)             | 464k–486k    | 5 ixs       |
 | One Horner chain; the first cell loads the accumulator                  | 458k–480k    | 5 ixs       |
 | 43 row-offset kernels, column pointers moved once (→ 270 KB)            | 461k–484k    | 5 ixs       |
-| λ by counter-mode caching (rounds 0–2 shared by all 172 blocks)         | **426k–449k** | **5 ixs**  |
+| λ by counter-mode caching (rounds 0–2 shared by all 172 blocks)         | 426k–449k    | 5 ixs       |
+| Expansion by the same cache, rebuilt every 256 keystream blocks         | **426k–449k** | **4 ixs**  |
 
 Findings, all **measured** on SBF:
 
@@ -214,7 +215,9 @@ Findings, all **measured** on SBF:
   records*, INDOCRYPT 2008). λ's 172 blocks differ only in input byte 15,
   so after round 1 only one column depends on it (one lookup) and in round
   2 one byte per column (four lookups). The rest of rounds 0–2 is computed
-  once per verify (−35k).
+  once per verify (−35k). Expansion's ~6 300 keystream blocks change only
+  byte 15 within each run of 256, so it rebuilds the cache once per run
+  (6.77M → 5.52M CU; in Vector, registration 6.88M → 5.68M).
 
 ## How it is fast
 

@@ -289,7 +289,9 @@ fn encrypt_columns_rust(cols: [u32; 4], rk: &Aes128RoundKeys) -> [u32; 4] {
 ///   block index XORed big-endian into bytes 12..16.
 ///
 /// No per-block scratch: the four input columns are built inline and the
-/// four output columns written straight to `out`.
+/// four output columns written straight to `out`. On SBF both uses go
+/// through [`Aes128CtrByte`]'s kernels instead; this is the host path.
+#[cfg_attr(any(target_arch = "bpf", target_os = "solana"), allow(dead_code))]
 pub fn aes128_ctr(rk: &Aes128RoundKeys, iv: &[u8; 16], first_block: u32, out: &mut [u8]) {
     debug_assert!(out.len().is_multiple_of(16));
     let blocks = out.len() / 16;
