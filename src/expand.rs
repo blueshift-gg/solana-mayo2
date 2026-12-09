@@ -20,7 +20,7 @@
 //! registration can expand a key across as many instructions as its compute
 //! budget requires and resume from any step.
 
-use crate::aes::{Aes128RoundKeys, aes128_ctr};
+use crate::aes::{Aes128CtrByte, Aes128RoundKeys};
 use crate::gf16::to_bitsliced;
 
 /// Index of cell `(r, j)` (`r ≤ j`) in the column-major upper triangle:
@@ -145,11 +145,17 @@ pub fn expand_p12<const L: usize>(
             let q = i - p1;
             (q / o, v + q % o, p1 + (q / o + 1) * o)
         };
-        let run = seg_end.min(end).min(i + CHUNK) - i;
+        // Keystream blocks of 256 share every counter byte but the last, so
+        // a run stays within one such page and starts from its AES cache.
+        let block = i * 8 * L / 16;
+        let page_end = (block / 256 + 1) * 256 * 16 / (8 * L);
+        let run = seg_end.min(end).min(i + CHUNK).min(page_end) - i;
         // SAFETY: `[[u64; L]; CHUNK]` is contiguous; `run ≤ CHUNK` m-vecs.
         let bytes =
             unsafe { core::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, run * 8 * L) };
-        aes128_ctr(rk, &[0u8; 16], (i * 8 * L / 16) as u32, bytes);
+        let mut iv = [0u8; 16];
+        iv[12..15].copy_from_slice(&(block as u32 >> 8).to_be_bytes()[1..]);
+        Aes128CtrByte::new(rk, &iv).keystream(block as u8, bytes);
         for (t, packed) in buf[..run].iter().enumerate() {
             cells[cell_index(r, j + t)] = to_bitsliced(packed);
         }
