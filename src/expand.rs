@@ -74,6 +74,7 @@ pub fn expand_cells<const L: usize>(
         j
     };
     let (jf, je) = (column(first), column(end - 1));
+    let mut keystream = Keystream { rk, page: None };
     for r in 0..=je {
         // Columns `lo..hi` of row r: cell (r, j) exists for j ≥ r, and its
         // index grows with j, so the cells in `first..end` are a run.
@@ -91,11 +92,11 @@ pub fn expand_cells<const L: usize>(
             let row_p1 = r * v - r * r.saturating_sub(1) / 2;
             if lo < v {
                 let top = hi.min(v);
-                expand_p12::<L>(rk, row_p1 + lo - r, top - lo, n, v, first, cells);
+                keystream.row_run(row_p1 + lo - r, r, lo, top - lo, first, cells);
             }
             if hi > v {
                 let from = lo.max(v);
-                expand_p12::<L>(rk, p1 + r * o + from - v, hi - from, n, v, first, cells);
+                keystream.row_run(p1 + r * o + from - v, r, from, hi - from, first, cells);
             }
         } else {
             let a = r - v;
@@ -112,13 +113,63 @@ pub fn expand_cells<const L: usize>(
     }
 }
 
+/// The keystream of `P1 ‖ P2`, read at any block. Blocks of 256 (a page)
+/// share every counter byte but the last, and so one AES cache: seeks
+/// within a page pay for it once.
+struct Keystream<'a> {
+    rk: &'a Aes128RoundKeys,
+    page: Option<(usize, Aes128CtrByte<'a>)>,
+}
+
+impl<'a> Keystream<'a> {
+    /// Keystream m-vecs `i .. i + count`, which are the cells `(r, j ..
+    /// j + count)` of one row, into `cells`, which starts at cell `base` of
+    /// the prepared key. Generated in chunks into a small buffer and
+    /// scattered into their column-major cells.
+    fn row_run<const L: usize>(
+        &mut self,
+        mut i: usize,
+        r: usize,
+        mut j: usize,
+        count: usize,
+        base: usize,
+        cells: &mut [[u64; L]],
+    ) {
+        const CHUNK: usize = 16;
+        let end = i + count;
+        let mut buf = [[0u64; L]; CHUNK];
+        while i < end {
+            // A run stays within one page.
+            let block = i * 8 * L / 16;
+            let page = block / 256;
+            let page_end = (page + 1) * 256 * 16 / (8 * L);
+            let run = end.min(i + CHUNK).min(page_end) - i;
+            // SAFETY: `[[u64; L]; CHUNK]` is contiguous; `run ≤ CHUNK` m-vecs.
+            let bytes = unsafe {
+                core::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, run * 8 * L)
+            };
+            let ctr = match &mut self.page {
+                Some((at, ctr)) if *at == page => ctr,
+                stale => {
+                    let mut iv = [0u8; 16];
+                    iv[12..15].copy_from_slice(&(page as u32).to_be_bytes()[1..]);
+                    &mut stale.insert((page, Aes128CtrByte::new(self.rk, &iv))).1
+                }
+            };
+            ctr.keystream(block as u8, bytes);
+            for (t, packed) in buf[..run].iter().enumerate() {
+                cells[cell_index(r, j + t) - base] = to_bitsliced(packed);
+            }
+            i += run;
+            j += run;
+        }
+    }
+}
+
 /// Expand keystream m-vecs `first .. first + count` of `P1 ‖ P2` into
 /// their cells, where `cells` starts at cell `base` of the prepared key.
-/// Keystream m-vec `i` is `P1` cell `i` (row-major upper
-/// triangle `v × v`) for `i < v(v+1)/2`, else `P2` cell `i − v(v+1)/2`
-/// (row-major `v × o`). A row segment of keystream is generated in chunks
-/// into a small buffer (one AES-CTR call each) and scattered into its
-/// column-major cells.
+/// Keystream m-vec `i` is `P1` cell `i` (row-major upper triangle `v × v`)
+/// for `i < v(v+1)/2`, else `P2` cell `i − v(v+1)/2` (row-major `v × o`).
 pub fn expand_p12<const L: usize>(
     rk: &Aes128RoundKeys,
     first: usize,
@@ -128,12 +179,11 @@ pub fn expand_p12<const L: usize>(
     base: usize,
     cells: &mut [[u64; L]],
 ) {
-    const CHUNK: usize = 16;
     let o = n - v;
     let p1 = v * (v + 1) / 2;
+    let mut keystream = Keystream { rk, page: None };
     let mut i = first;
     let end = first + count;
-    let mut buf = [[0u64; L]; CHUNK];
     while i < end {
         // (row, column) of keystream m-vec i and where its row segment ends.
         let (r, j, seg_end) = if i < p1 {
@@ -147,20 +197,8 @@ pub fn expand_p12<const L: usize>(
             let q = i - p1;
             (q / o, v + q % o, p1 + (q / o + 1) * o)
         };
-        // Keystream blocks of 256 share every counter byte but the last, so
-        // a run stays within one such page and starts from its AES cache.
-        let block = i * 8 * L / 16;
-        let page_end = (block / 256 + 1) * 256 * 16 / (8 * L);
-        let run = seg_end.min(end).min(i + CHUNK).min(page_end) - i;
-        // SAFETY: `[[u64; L]; CHUNK]` is contiguous; `run ≤ CHUNK` m-vecs.
-        let bytes =
-            unsafe { core::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, run * 8 * L) };
-        let mut iv = [0u8; 16];
-        iv[12..15].copy_from_slice(&(block as u32 >> 8).to_be_bytes()[1..]);
-        Aes128CtrByte::new(rk, &iv).keystream(block as u8, bytes);
-        for (t, packed) in buf[..run].iter().enumerate() {
-            cells[cell_index(r, j + t) - base] = to_bitsliced(packed);
-        }
+        let run = seg_end.min(end) - i;
+        keystream.row_run(i, r, j, run, base, cells);
         i += run;
     }
 }

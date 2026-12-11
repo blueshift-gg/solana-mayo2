@@ -95,9 +95,19 @@ complete when the account reaches full length and never before:
 pk.prepare_prefix_into(prefix, from)?;
 ```
 
-[Vector](https://github.com/blueshift-gg/vector) registers MAYO-2 keys this
-way: twelve `initialize` calls in six transactions, the account refused
-until it is full length.
+When the key is assembled from pieces computed elsewhere (a verifier
+program that returns 1,024 bytes at a time to the program that owns the
+account), `prepare_range_into` fills a buffer of its own with any range of
+whole cells:
+
+```rust
+// Bytes `from..from + piece.len()` of the prepared key; `piece` is 8-byte aligned.
+pk.prepare_range_into(from, &mut piece)?;
+```
+
+A piece is part of a column, so each of its cells is its own seek in the
+row-major keystream: about 57k CU per 1,024 bytes against 47k in keystream
+order (6.69M CU for the whole key in 117 pieces, 5.49M in order).
 
 `prepare_into` does everything at once (host, or an off-chain upload).
 
