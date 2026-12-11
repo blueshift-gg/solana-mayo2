@@ -47,9 +47,9 @@ pub fn expand_p3<const L: usize>(p3_packed: &[u8], n: usize, v: usize, cells: &m
     }
 }
 
-/// Fill cells `first .. cells.len()` of the prepared key, where `cells` is
-/// the start of it: the whole matrix `P`, column-major, so a prefix is a
-/// run of whole columns and part of the next. `P1` and `P2` cells come from
+/// Fill cells `first .. first + cells.len()` of the prepared key into
+/// `cells`, a window of it: the whole matrix `P`, column-major, so a window
+/// is the end of a column, whole columns and the start of the next. `P1` and `P2` cells come from
 /// their keystream (one AES-CTR seek per row segment), `P3` cells from
 /// `p3_packed`.
 pub fn expand_cells<const L: usize>(
@@ -60,7 +60,7 @@ pub fn expand_cells<const L: usize>(
     v: usize,
     cells: &mut [[u64; L]],
 ) {
-    let end = cells.len();
+    let end = first + cells.len();
     if first >= end {
         return;
     }
@@ -91,11 +91,11 @@ pub fn expand_cells<const L: usize>(
             let row_p1 = r * v - r * r.saturating_sub(1) / 2;
             if lo < v {
                 let top = hi.min(v);
-                expand_p12::<L>(rk, row_p1 + lo - r, top - lo, n, v, cells);
+                expand_p12::<L>(rk, row_p1 + lo - r, top - lo, n, v, first, cells);
             }
             if hi > v {
                 let from = lo.max(v);
-                expand_p12::<L>(rk, p1 + r * o + from - v, hi - from, n, v, cells);
+                expand_p12::<L>(rk, p1 + r * o + from - v, hi - from, n, v, first, cells);
             }
         } else {
             let a = r - v;
@@ -106,14 +106,15 @@ pub fn expand_cells<const L: usize>(
                     let at = 8 * (L * k + l);
                     *limb = u64::from_le_bytes(p3_packed[at..at + 8].try_into().unwrap());
                 }
-                cells[cell_index(r, j)] = to_bitsliced(&packed);
+                cells[cell_index(r, j) - first] = to_bitsliced(&packed);
             }
         }
     }
 }
 
 /// Expand keystream m-vecs `first .. first + count` of `P1 ‖ P2` into
-/// their cells. Keystream m-vec `i` is `P1` cell `i` (row-major upper
+/// their cells, where `cells` starts at cell `base` of the prepared key.
+/// Keystream m-vec `i` is `P1` cell `i` (row-major upper
 /// triangle `v × v`) for `i < v(v+1)/2`, else `P2` cell `i − v(v+1)/2`
 /// (row-major `v × o`). A row segment of keystream is generated in chunks
 /// into a small buffer (one AES-CTR call each) and scattered into its
@@ -124,6 +125,7 @@ pub fn expand_p12<const L: usize>(
     count: usize,
     n: usize,
     v: usize,
+    base: usize,
     cells: &mut [[u64; L]],
 ) {
     const CHUNK: usize = 16;
@@ -157,7 +159,7 @@ pub fn expand_p12<const L: usize>(
         iv[12..15].copy_from_slice(&(block as u32 >> 8).to_be_bytes()[1..]);
         Aes128CtrByte::new(rk, &iv).keystream(block as u8, bytes);
         for (t, packed) in buf[..run].iter().enumerate() {
-            cells[cell_index(r, j + t)] = to_bitsliced(packed);
+            cells[cell_index(r, j + t) - base] = to_bitsliced(packed);
         }
         i += run;
     }

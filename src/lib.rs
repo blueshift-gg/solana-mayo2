@@ -183,7 +183,7 @@ macro_rules! mayo_variant {
                 let cells = cells_mut::<{ L }>(out)?;
                 let rk = aes::aes128_key_schedule(pk_seed);
                 let (a, b) = (first * EXPAND_STEP_VECS, end * EXPAND_STEP_VECS);
-                expand::expand_p12::<{ L }>(&rk, a, b - a, N, V, cells);
+                expand::expand_p12::<{ L }>(&rk, a, b - a, N, V, 0, cells);
                 Ok(())
             }
         }
@@ -206,13 +206,32 @@ macro_rules! mayo_variant {
                 prefix: &mut [u8],
                 from: usize,
             ) -> Result<(), ProgramError> {
+                const CELL: usize = 8 * params::$p::L;
+                let (from, whole) = (from / CELL * CELL, prefix.len() / CELL * CELL);
+                match prefix.get_mut(from..whole) {
+                    Some(added) => self.prepare_range_into(from, added),
+                    None => Ok(()),
+                }
+            }
+
+            /// Fill `out` with the bytes `from..from + out.len()` of the
+            /// prepared key: whole 32-byte cells, each computed from this
+            /// key alone, so a caller can build the prepared key a piece at
+            /// a time in a buffer of its own.
+            ///
+            /// `Err(InvalidArgument)` if `from` or `out.len()` is not whole
+            /// cells, `out` is unaligned, or the range passes the end.
+            pub fn prepare_range_into(
+                &self,
+                from: usize,
+                out: &mut [u8],
+            ) -> Result<(), ProgramError> {
                 use params::$p::*;
                 const CELL: usize = 8 * L;
-                if prefix.len() > $PREP_LEN {
+                if !from.is_multiple_of(CELL) || from + out.len() > $PREP_LEN {
                     return Err(ProgramError::InvalidArgument);
                 }
-                let whole = prefix.len() / CELL * CELL;
-                let cells = cells_mut::<{ L }>(&mut prefix[..whole])?;
+                let cells = cells_mut::<{ L }>(out)?;
                 let rk = aes::aes128_key_schedule(self.pk_seed());
                 expand::expand_cells::<{ L }>(
                     &rk,
@@ -255,7 +274,7 @@ macro_rules! mayo_variant {
                     };
                     let n = RUN.min(EXPAND_STEPS - step);
                     let (a, b) = (step * EXPAND_STEP_VECS, (step + n) * EXPAND_STEP_VECS);
-                    expand::expand_p12::<{ L }>(&rk, a, b - a, N, V, cells);
+                    expand::expand_p12::<{ L }>(&rk, a, b - a, N, V, 0, cells);
                     step += n;
                 }
                 Ok(step - first)
