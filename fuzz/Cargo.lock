@@ -195,11 +195,11 @@ checksum = "8506988b0997022c4f2801985d9c4dccfb18c16e6a38f30390a47d54efeca805"
 
 [[package]]
 name = "solana-mayo2"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "solana-define-syscall",
  "solana-program-error",
- "solana-shake256",
+ "solana-shake",
 ]
 
 [[package]]
@@ -218,10 +218,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4f04fa578707b3612b095f0c8e19b66a1233f7c42ca8082fcb3b745afcc0add6"
 
 [[package]]
-name = "solana-shake256"
-version = "0.1.0"
+name = "solana-shake"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77f22686947f57bebe56955556ea6a13b4994d203611fdf4e2bd96020c36c3fc"
+checksum = "01afca2d63fff9bb19b61ee09ecc0a7a570b949aee24544d4dc4301a78887d06"
 
 [[package]]
 name = "typenum"

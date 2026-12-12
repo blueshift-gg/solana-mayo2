@@ -39,7 +39,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-solana-mayo2 = "0.0.1"
+solana-mayo2 = "0.1.0"
 ```
 
 ### Runtime pubkey (host)
