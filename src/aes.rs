@@ -326,7 +326,7 @@ pub struct Aes128CtrByte<'a> {
     #[cfg(any(target_arch = "bpf", target_os = "solana"))]
     cache: [u64; 6],
     #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-    iv: &'a [u8; 16],
+    iv: [u8; 16],
 }
 
 #[cfg(any(target_arch = "bpf", target_os = "solana"))]
@@ -336,7 +336,7 @@ unsafe extern "C" {
 }
 
 impl<'a> Aes128CtrByte<'a> {
-    pub fn new(rk: &'a Aes128RoundKeys, iv: &'a [u8; 16]) -> Self {
+    pub fn new(rk: &'a Aes128RoundKeys, iv: &[u8; 16]) -> Self {
         #[cfg(any(target_arch = "bpf", target_os = "solana"))]
         {
             let iv = [
@@ -359,7 +359,7 @@ impl<'a> Aes128CtrByte<'a> {
             Self { rk, cache }
         }
         #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-        Self { rk, iv }
+        Self { rk, iv: *iv }
     }
 
     /// As [`aes128_ctr`]. Panics unless every block index is below 256: the
@@ -382,7 +382,7 @@ impl<'a> Aes128CtrByte<'a> {
             };
         }
         #[cfg(not(any(target_arch = "bpf", target_os = "solana")))]
-        aes128_ctr(self.rk, self.iv, first_block as u32, out);
+        aes128_ctr(self.rk, &self.iv, first_block as u32, out);
     }
 }
 

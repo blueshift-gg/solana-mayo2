@@ -69,6 +69,22 @@ macro_rules! prepared_suite {
                 let mut big = zeroed();
                 let bytes = unsafe { core::slice::from_raw_parts_mut(big.0.as_mut_ptr(), $LEN) };
                 assert!(pk.prepare_prefix_into(&mut bytes[1..33], 0).is_err());
+
+                // A piece at a time into a buffer of its own: 1,024 bytes,
+                // what one program returns to another.
+                #[repr(align(8))]
+                struct Piece([u8; 1024]);
+                let mut piece = Piece([0; 1024]);
+                for (at, expected) in whole.0.chunks(1024).enumerate() {
+                    let out = &mut piece.0[..expected.len()];
+                    pk.prepare_range_into(at * 1024, out).unwrap();
+                    assert!(out == expected, "piece {at} differs");
+                }
+                assert!(pk.prepare_range_into(16, &mut piece.0).is_err());
+                assert!(
+                    pk.prepare_range_into($LEN - 32, &mut piece.0[..64])
+                        .is_err()
+                );
             }
 
             #[test]
